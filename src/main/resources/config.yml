@@ -17,10 +17,6 @@ terrain:
   mountain-strength: 28.0
   detail-strength: 7.0
 
-structures:
-  enabled: true
-  frequency: moderate
-
 rivers:
   enabled: true
   frequency: moderate
@@ -30,12 +26,20 @@ rivers:
   generate-waterfalls: true
   waterfall-min-height: 4
 
-generation:
-  bedrock: true
-  vanilla-decorations: true
-  vanilla-structures: true
+structures:
+  enabled: true
+  frequency: frequent
+
+dungeons:
+  enabled: true
+  frequency: frequent
 
 nature:
   enabled: true
   trees-per-chunk: 9
   vegetation: true
+
+generation:
+  bedrock: true
+  vanilla-decorations: true
+  vanilla-structures: true
