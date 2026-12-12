@@ -3,6 +3,7 @@ package id.vortexworld.generator;
 
 import id.vortexworld.biome.BiomeManager;
 import id.vortexworld.nature.NatureGenerator;
+import id.vortexworld.river.RiverGenerator;
 import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.Material;
@@ -19,8 +20,10 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final TerrainEngine terrain;
     private final BiomeManager biomeManager;
     private final NatureGenerator nature;
+    private final RiverGenerator river;
 
     private final int seaLevel;
+
     private final boolean generateBedrock;
     private final boolean decorations;
     private final boolean structures;
@@ -29,6 +32,16 @@ public final class VortexChunkGenerator extends ChunkGenerator {
             long seed,
             org.bukkit.configuration.file.FileConfiguration config
     ) {
+        int riverWidth = config.getInt(
+                "rivers.width",
+                5
+        );
+
+        int riverDepth = config.getInt(
+                "rivers.depth",
+                4
+        );
+
         this.terrain = new TerrainEngine(
                 seed,
                 config.getDouble("terrain.continental-scale", 0.004),
@@ -38,20 +51,52 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 config.getDouble("terrain.detail-strength", 7.0),
                 config.getDouble("world.base-height", 76),
                 config.getDouble("world.min-terrain-height", 48),
-                config.getDouble("world.max-terrain-height", 145)
+                config.getDouble("world.max-terrain-height", 145),
+                riverWidth,
+                riverDepth
         );
 
         this.biomeManager = new BiomeManager(seed);
-        this.nature = new NatureGenerator(terrain, biomeManager);
 
-        this.seaLevel = config.getInt("world.sea-level", 62);
-        this.generateBedrock = config.getBoolean("generation.bedrock", true);
-        this.decorations = config.getBoolean("generation.vanilla-decorations", true);
-        this.structures = config.getBoolean("generation.vanilla-structures", true);
+        this.nature = new NatureGenerator(
+                terrain,
+                biomeManager
+        );
+
+        this.river = new RiverGenerator(
+                terrain,
+                config.getBoolean("rivers.enabled", true),
+                config.getBoolean("rivers.generate-waterfalls", true),
+                riverDepth,
+                config.getInt("rivers.water-level-offset", 0),
+                config.getInt("rivers.waterfall-min-height", 4)
+        );
+
+        this.seaLevel = config.getInt(
+                "world.sea-level",
+                62
+        );
+
+        this.generateBedrock = config.getBoolean(
+                "generation.bedrock",
+                true
+        );
+
+        this.decorations = config.getBoolean(
+                "generation.vanilla-decorations",
+                true
+        );
+
+        this.structures = config.getBoolean(
+                "generation.vanilla-structures",
+                true
+        );
     }
 
     @Override
-    public BiomeProvider getDefaultBiomeProvider(WorldInfo worldInfo) {
+    public BiomeProvider getDefaultBiomeProvider(
+            WorldInfo worldInfo
+    ) {
         return biomeManager;
     }
 
@@ -72,11 +117,23 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
 
-                int height = terrain.getHeight(worldX, worldZ);
-                height = Math.min(height, maxY - 1);
+                int height = terrain.getHeight(
+                        worldX,
+                        worldZ
+                );
+
+                height = Math.min(
+                        height,
+                        maxY - 1
+                );
 
                 for (int y = minY; y <= height; y++) {
-                    data.setBlock(x, y, z, Material.STONE);
+                    data.setBlock(
+                            x,
+                            y,
+                            z,
+                            Material.STONE
+                    );
                 }
             }
         }
@@ -99,8 +156,15 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
 
-                int height = terrain.getHeight(worldX, worldZ);
-                height = Math.min(height, maxY - 1);
+                int height = terrain.getHeight(
+                        worldX,
+                        worldZ
+                );
+
+                height = Math.min(
+                        height,
+                        maxY - 1
+                );
 
                 if (height < minY) {
                     continue;
@@ -114,23 +178,50 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
                 Material surface = getSurfaceMaterial(biome);
 
-                data.setBlock(x, height, z, surface);
+                data.setBlock(
+                        x,
+                        height,
+                        z,
+                        surface
+                );
 
                 for (int depth = 1; depth <= 4; depth++) {
                     int y = height - depth;
 
                     if (y >= minY) {
-                        data.setBlock(x, y, z, Material.DIRT);
+                        data.setBlock(
+                                x,
+                                y,
+                                z,
+                                Material.DIRT
+                        );
                     }
                 }
 
                 if (height < seaLevel) {
-                    for (int y = height + 1; y <= seaLevel && y < maxY; y++) {
-                        data.setBlock(x, y, z, Material.WATER);
+                    for (
+                            int y = height + 1;
+                            y <= seaLevel && y < maxY;
+                            y++
+                    ) {
+                        data.setBlock(
+                                x,
+                                y,
+                                z,
+                                Material.WATER
+                        );
                     }
                 }
             }
         }
+
+        river.generate(
+                chunkX,
+                chunkZ,
+                minY,
+                maxY,
+                data
+        );
 
         nature.generate(
                 worldInfo.getSeed(),
@@ -185,10 +276,20 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
 
-                data.setBlock(x, minY, z, Material.BEDROCK);
+                data.setBlock(
+                        x,
+                        minY,
+                        z,
+                        Material.BEDROCK
+                );
 
                 if (minY + 1 < data.getMaxHeight()) {
-                    data.setBlock(x, minY + 1, z, Material.BEDROCK);
+                    data.setBlock(
+                            x,
+                            minY + 1,
+                            z,
+                            Material.BEDROCK
+                    );
                 }
             }
         }
