@@ -2,10 +2,12 @@
 package id.vortexworld.command;
 
 import id.vortexworld.VortexWorld;
+import id.vortexworld.structure.StructureLocator;
 import id.vortexworld.world.WorldManager;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -25,6 +27,14 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
             ChatColor.DARK_PURPLE + "[VortexWorld] "
                     + ChatColor.GRAY;
 
+    private static final List<String> STRUCTURE_TYPES = List.of(
+            "temple",
+            "ruins",
+            "tower",
+            "camp",
+            "dungeon"
+    );
+
     public WorldCommand(VortexWorld plugin) {
         this.plugin = plugin;
         this.manager = plugin.getWorldManager();
@@ -41,7 +51,6 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
             String label,
             String[] args
     ) {
-
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             help(sender);
             return true;
@@ -153,6 +162,44 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
                 send(sender, "Teleport menuju " + world.getName() + "...");
             }
 
+            case "locate" -> {
+                if (!sender.hasPermission("vortexworld.teleport")) {
+                    send(sender, "Kamu tidak memiliki izin.");
+                    return true;
+                }
+
+                if (!(sender instanceof Player player)) {
+                    send(sender, "Command ini hanya bisa digunakan player.");
+                    return true;
+                }
+
+                if (args.length != 2) {
+                    send(sender, "Gunakan: /vw locate <temple|ruins|tower|camp|dungeon>");
+                    return true;
+                }
+
+                locateStructure(player, args[1], false);
+            }
+
+            case "tpstructure" -> {
+                if (!sender.hasPermission("vortexworld.teleport")) {
+                    send(sender, "Kamu tidak memiliki izin.");
+                    return true;
+                }
+
+                if (!(sender instanceof Player player)) {
+                    send(sender, "Command ini hanya bisa digunakan player.");
+                    return true;
+                }
+
+                if (args.length != 2) {
+                    send(sender, "Gunakan: /vw tpstructure <temple|ruins|tower|camp|dungeon>");
+                    return true;
+                }
+
+                locateStructure(player, args[1], true);
+            }
+
             case "list" -> {
                 send(sender, "Daftar dunia:");
 
@@ -202,11 +249,68 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private void locateStructure(
+            Player player,
+            String type,
+            boolean teleport
+    ) {
+        String normalized = type.toLowerCase();
+
+        if (!STRUCTURE_TYPES.contains(normalized)) {
+            send(player, "Jenis struktur tidak dikenal.");
+            send(player, "Pilihan: temple, ruins, tower, camp, dungeon.");
+            return;
+        }
+
+        World world = player.getWorld();
+
+        StructureLocator locator = new StructureLocator(
+                world.getSeed(),
+                plugin.getConfig()
+        );
+
+        send(player, "Sedang mencari " + normalized + "...");
+
+        StructureLocator.Result result = locator.findNearest(
+                world,
+                player.getLocation().getBlockX(),
+                player.getLocation().getBlockZ(),
+                normalized
+        );
+
+        if (result == null) {
+            send(player, "Struktur tidak ditemukan dalam area pencarian.");
+            send(player, "Coba cari lagi dari lokasi lain.");
+            return;
+        }
+
+        send(player, "Struktur ditemukan: " + result.type().toUpperCase());
+        send(player, "Koordinat: X " + result.x()
+                + " Y " + result.y()
+                + " Z " + result.z());
+
+        send(player, "Jarak: " + Math.round(result.distance()) + " blok.");
+
+        if (teleport) {
+            Location destination = new Location(
+                    world,
+                    result.x() + 0.5,
+                    result.y(),
+                    result.z() + 0.5
+            );
+
+            player.teleportAsync(destination);
+            send(player, "Teleport menuju struktur...");
+        }
+    }
+
     private void help(CommandSender sender) {
         send(sender, "ᴠᴏʀᴛᴇxᴡᴏʀʟᴅ ᴄᴏᴍᴍᴀɴᴅѕ");
         send(sender, "/vw create <nama> <normal|vortex> [seed]");
         send(sender, "/vw delete <nama>");
         send(sender, "/vw tp <nama>");
+        send(sender, "/vw locate <jenis>");
+        send(sender, "/vw tpstructure <jenis>");
         send(sender, "/vw list");
         send(sender, "/vw seed");
         send(sender, "/vw info");
@@ -220,22 +324,36 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
             String alias,
             String[] args
     ) {
-
         List<String> result = new ArrayList<>();
 
         if (args.length == 1) {
             result.addAll(List.of(
-                    "help", "create", "delete", "tp",
-                    "list", "seed", "info", "reload"
+                    "help",
+                    "create",
+                    "delete",
+                    "tp",
+                    "locate",
+                    "tpstructure",
+                    "list",
+                    "seed",
+                    "info",
+                    "reload"
             ));
+
         } else if (args.length == 3
                 && args[0].equalsIgnoreCase("create")) {
             result.addAll(List.of("normal", "vortex"));
+
         } else if (args.length == 2
                 && List.of("tp", "delete").contains(args[0].toLowerCase())) {
             for (World world : Bukkit.getWorlds()) {
                 result.add(world.getName());
             }
+
+        } else if (args.length == 2
+                && (args[0].equalsIgnoreCase("locate")
+                || args[0].equalsIgnoreCase("tpstructure"))) {
+            result.addAll(STRUCTURE_TYPES);
         }
 
         String current = args[args.length - 1].toLowerCase();
