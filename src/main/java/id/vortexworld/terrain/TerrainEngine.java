@@ -62,7 +62,6 @@ public final class TerrainEngine {
         double wx = x + warpX;
         double wz = z + warpZ;
 
-        // Large-scale continental shapes.
         double continental = fbm(
                 wx * continentalScale * 0.55,
                 wz * continentalScale * 0.55,
@@ -81,7 +80,6 @@ public final class TerrainEngine {
                 continental * 0.65 + landNoise * 0.35
         );
 
-        // Broad plains and rolling hills.
         double hills = fbm(
                 wx * 0.0045,
                 wz * 0.0045,
@@ -97,7 +95,6 @@ public final class TerrainEngine {
         double plains = hills * 12.0
                 + rolling * 4.0;
 
-        // Mountain region distribution.
         double mountainRegion = fbm(
                 wx * 0.0016,
                 wz * 0.0016,
@@ -110,7 +107,6 @@ public final class TerrainEngine {
                 mountainRegion
         );
 
-        // Main mountain ridges.
         double mountainNoise = fbm(
                 wx * mountainScale,
                 wz * mountainScale,
@@ -124,7 +120,6 @@ public final class TerrainEngine {
                 1.65
         );
 
-        // Secondary sharp ridges.
         double sharpNoise = fbm(
                 wx * mountainScale * 2.2,
                 wz * mountainScale * 2.2,
@@ -138,7 +133,6 @@ public final class TerrainEngine {
                 2.4
         );
 
-        // Alpine peaks and mountain details.
         double alpine = fbm(
                 wx * mountainScale * 4.0,
                 wz * mountainScale * 4.0,
@@ -155,13 +149,11 @@ public final class TerrainEngine {
                 * (mountainStrength * 1.8 + 18.0)
                 * mountainMask;
 
-        // Mountain foothills.
         double foothills =
                 mountainMask
                 * hills
                 * 15.0;
 
-        // Broad valleys between mountain ranges.
         double valleyNoise = fbm(
                 wx * 0.0024,
                 wz * 0.0024,
@@ -179,7 +171,6 @@ public final class TerrainEngine {
                 * mountainMask
                 * 13.0;
 
-        // Natural plateaus.
         double plateauNoise = fbm(
                 wx * 0.0019,
                 wz * 0.0019,
@@ -197,7 +188,6 @@ public final class TerrainEngine {
                 * landMask
                 * 9.0;
 
-        // Erosion-like terrain shaping.
         double erosionNoise = fbm(
                 wx * 0.012,
                 wz * 0.012,
@@ -207,7 +197,6 @@ public final class TerrainEngine {
         double erosion = erosionNoise
                 * (3.0 + mountainMask * 5.0);
 
-        // Small terrain details.
         double detail = fbm(
                 wx * detailScale,
                 wz * detailScale,
@@ -220,7 +209,6 @@ public final class TerrainEngine {
                 seed + 1100
         );
 
-        // Cliff formations.
         double cliffNoise = fbm(
                 wx * 0.006,
                 wz * 0.006,
@@ -238,7 +226,6 @@ public final class TerrainEngine {
                 * mountainMask
                 * 7.0;
 
-        // Canyon-like valleys.
         double canyonNoise = fbm(
                 wx * 0.0013,
                 wz * 0.0013,
@@ -256,15 +243,6 @@ public final class TerrainEngine {
                 * landMask
                 * 15.0;
 
-        // River carving.
-        double river = getRiverFactor(x, z);
-
-        double riverCarve =
-                river
-                * riverDepth
-                * 1.5;
-
-        // Combine terrain layers.
         double landHeight =
                 baseHeight
                 + continental * 23.0
@@ -277,10 +255,25 @@ public final class TerrainEngine {
                 + erosion
                 + cliffs
                 - valleyDepth
-                - canyonDepth
-                - riverCarve;
+                - canyonDepth;
 
-        // Smooth transition into lower terrain.
+        /*
+         * Natural river valley.
+         * The valley is wider and shallower than the river channel.
+         */
+        double riverValley = getRiverValleyFactor(x, z);
+        double riverChannel = getRiverFactor(x, z);
+
+        double valleyCarve =
+                riverValley
+                * (2.0 + riverDepth * 0.45);
+
+        double channelCarve =
+                riverChannel
+                * (1.5 + riverDepth * 0.85);
+
+        landHeight -= valleyCarve + channelCarve;
+
         double oceanHeight =
                 baseHeight - 27.0
                 + continental * 9.0
@@ -298,44 +291,101 @@ public final class TerrainEngine {
         return (int) Math.round(terrain);
     }
 
+    /*
+     * Main water channel.
+     * Returns 0.0 outside the channel and approaches 1.0
+     * near its center.
+     */
     public double getRiverFactor(int x, int z) {
 
-        double warpX = fbm(
-                x * 0.0012,
-                z * 0.0012,
-                seed + 100
-        ) * 45.0;
-
-        double warpZ = fbm(
-                x * 0.0012,
-                z * 0.0012,
-                seed + 200
-        ) * 45.0;
-
-        double wx = x + warpX;
-        double wz = z + warpZ;
-
-        double riverNoise = fbm(
-                wx * 0.0015,
-                wz * 0.0015,
-                seed + 1400
-        );
+        double distance = getRiverDistance(x, z);
 
         double inner = Math.max(
-                0.0005,
-                riverWidth * 0.00025
+                0.0004,
+                riverWidth * 0.00022
         );
 
         double outer = Math.max(
                 inner + 0.001,
-                riverWidth * 0.0015
+                riverWidth * 0.0012
         );
 
         return 1.0 - smoothStep(
                 inner,
                 outer,
-                Math.abs(riverNoise)
+                distance
         );
+    }
+
+    /*
+     * Wider surrounding valley.
+     * Used to create natural river banks and terraces.
+     */
+    public double getRiverValleyFactor(int x, int z) {
+
+        double distance = getRiverDistance(x, z);
+
+        double channelOuter = Math.max(
+                0.0014,
+                riverWidth * 0.0012
+        );
+
+        double valleyOuter = channelOuter
+                + Math.max(0.0035, riverWidth * 0.0025);
+
+        return 1.0 - smoothStep(
+                channelOuter,
+                valleyOuter,
+                distance
+        );
+    }
+
+    private double getRiverDistance(int x, int z) {
+
+        double broadWarpX = fbm(
+                x * 0.00065,
+                z * 0.00065,
+                seed + 1500
+        ) * 100.0;
+
+        double broadWarpZ = fbm(
+                x * 0.00065,
+                z * 0.00065,
+                seed + 1600
+        ) * 100.0;
+
+        double detailWarpX = fbm(
+                x * 0.0022,
+                z * 0.0022,
+                seed + 1700
+        ) * 22.0;
+
+        double detailWarpZ = fbm(
+                x * 0.0022,
+                z * 0.0022,
+                seed + 1800
+        ) * 22.0;
+
+        double wx = x + broadWarpX + detailWarpX;
+        double wz = z + broadWarpZ + detailWarpZ;
+
+        double mainRiver = fbm(
+                wx * 0.0011,
+                wz * 0.0011,
+                seed + 1400
+        );
+
+        double secondaryShape = fbm(
+                wx * 0.0020,
+                wz * 0.0020,
+                seed + 1450
+        );
+
+        double riverShape =
+                mainRiver * 0.82
+                + secondaryShape * 0.18;
+
+        return Math.abs(riverShape);
     }
 
     private double fbm(
