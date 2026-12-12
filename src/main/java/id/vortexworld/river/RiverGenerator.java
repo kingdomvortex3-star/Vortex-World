@@ -50,31 +50,65 @@ public final class RiverGenerator {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
 
-                double riverFactor = terrain.getRiverFactor(
+                double channelFactor = terrain.getRiverFactor(
                         worldX,
                         worldZ
                 );
 
-                if (riverFactor < 0.08) {
-                    continue;
-                }
-
-                int bedY = terrain.getHeight(
+                double valleyFactor = terrain.getRiverValleyFactor(
                         worldX,
                         worldZ
                 );
 
-                if (bedY < minY || bedY >= maxY) {
+                if (valleyFactor < 0.08) {
                     continue;
                 }
 
-                boolean waterfallEdge = waterfallsEnabled
-                        && hasSteepDrop(
-                                worldX,
-                                worldZ,
-                                bedY
+                int surfaceY = terrain.getHeight(
+                        worldX,
+                        worldZ
+                );
+
+                if (surfaceY < minY || surfaceY >= maxY) {
+                    continue;
+                }
+
+                /*
+                 * Outer valley terraces.
+                 * The closer to the channel, the more visible
+                 * the sandy and gravel river banks become.
+                 */
+                if (channelFactor < 0.48) {
+
+                    Material bankMaterial = getBankMaterial(
+                            worldX,
+                            worldZ,
+                            valleyFactor
+                    );
+
+                    data.setBlock(
+                            x,
+                            surfaceY,
+                            z,
+                            bankMaterial
+                    );
+
+                    if (channelFactor > 0.18
+                            && surfaceY - 1 >= minY) {
+                        data.setBlock(
+                                x,
+                                surfaceY - 1,
+                                z,
+                                Material.GRAVEL
                         );
+                    }
 
+                    continue;
+                }
+
+                /*
+                 * Main river channel.
+                 */
                 Material riverbed = getRiverbed(
                         worldX,
                         worldZ
@@ -82,23 +116,28 @@ public final class RiverGenerator {
 
                 data.setBlock(
                         x,
-                        bedY,
+                        surfaceY,
                         z,
                         riverbed
                 );
 
                 int waterDepth = Math.max(
                         1,
-                        (int) Math.round(
-                                riverFactor * Math.min(riverDepth, 4)
-                        )
+                        riverDepth - 1
                 );
 
+                boolean waterfallEdge = waterfallsEnabled
+                        && hasSteepDrop(
+                                worldX,
+                                worldZ,
+                                surfaceY
+                        );
+
                 if (waterfallEdge) {
-                    waterDepth = Math.max(waterDepth, 2);
+                    waterDepth++;
                 }
 
-                int waterTop = bedY
+                int waterTop = surfaceY
                         + waterDepth
                         + waterLevelOffset;
 
@@ -107,7 +146,7 @@ public final class RiverGenerator {
                         maxY - 1
                 );
 
-                for (int y = bedY + 1; y <= waterTop; y++) {
+                for (int y = surfaceY + 1; y <= waterTop; y++) {
                     if (y >= minY && y < maxY) {
                         data.setBlock(
                                 x,
@@ -119,6 +158,39 @@ public final class RiverGenerator {
                 }
             }
         }
+    }
+
+    private Material getBankMaterial(
+            int worldX,
+            int worldZ,
+            double valleyFactor
+    ) {
+        long hash = (long) worldX * 341873128712L
+                ^ (long) worldZ * 132897987541L;
+
+        hash ^= hash >>> 30;
+        hash *= 0xbf58476d1ce4e5b9L;
+        hash ^= hash >>> 27;
+        hash *= 0x94d049bb133111ebL;
+        hash ^= hash >>> 31;
+
+        int choice = (int) Math.floorMod(hash, 100);
+
+        if (valleyFactor > 0.68) {
+            return choice < 65
+                    ? Material.GRAVEL
+                    : Material.SAND;
+        }
+
+        if (valleyFactor > 0.32) {
+            return choice < 35
+                    ? Material.GRAVEL
+                    : Material.SAND;
+        }
+
+        return choice < 20
+                ? Material.GRAVEL
+                : Material.DIRT;
     }
 
     private boolean hasSteepDrop(
@@ -147,6 +219,8 @@ public final class RiverGenerator {
         hash ^= hash >>> 30;
         hash *= 0xbf58476d1ce4e5b9L;
         hash ^= hash >>> 27;
+        hash *= 0x94d049bb133111ebL;
+        hash ^= hash >>> 31;
 
         int choice = (int) Math.floorMod(hash, 100);
 
