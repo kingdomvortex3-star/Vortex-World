@@ -2,6 +2,7 @@
 package id.vortexworld.generator;
 
 import id.vortexworld.biome.BiomeManager;
+import id.vortexworld.nature.NatureGenerator;
 import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.Material;
@@ -17,6 +18,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private final TerrainEngine terrain;
     private final BiomeManager biomeManager;
+    private final NatureGenerator nature;
 
     private final int seaLevel;
     private final boolean generateBedrock;
@@ -40,6 +42,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         );
 
         this.biomeManager = new BiomeManager(seed);
+        this.nature = new NatureGenerator(terrain, biomeManager);
 
         this.seaLevel = config.getInt("world.sea-level", 62);
         this.generateBedrock = config.getBoolean("generation.bedrock", true);
@@ -48,9 +51,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public BiomeProvider getDefaultBiomeProvider(
-            org.bukkit.generator.WorldInfo worldInfo
-    ) {
+    public BiomeProvider getDefaultBiomeProvider(WorldInfo worldInfo) {
         return biomeManager;
     }
 
@@ -130,6 +131,15 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 }
             }
         }
+
+        nature.generate(
+                worldInfo.getSeed(),
+                chunkX,
+                chunkZ,
+                minY,
+                maxY,
+                data
+        );
     }
 
     private Material getSurfaceMaterial(Biome biome) {
