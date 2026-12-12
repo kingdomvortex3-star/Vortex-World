@@ -1,0 +1,26 @@
+
+name: VortexWorld
+version: '${version}'
+main: id.vortexworld.VortexWorld
+api-version: '26.3'
+author: Vortex Teams
+description: Advanced Hybrid Custom World Generation
+
+commands:
+  vw:
+    description: VortexWorld main command
+    usage: /vw
+    aliases:
+      - vortexworld
+
+permissions:
+  vortexworld.use:
+    default: true
+  vortexworld.create:
+    default: op
+  vortexworld.delete:
+    default: op
+  vortexworld.teleport:
+    default: op
+  vortexworld.admin:
+    default: op
