@@ -5,11 +5,9 @@ on:
   push:
     branches:
       - main
-
   pull_request:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -37,42 +35,9 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
-          cache-cleanup: on-success
-
-      - name: Grant Execute Permission
-        run: chmod +x gradlew
 
       - name: Build Plugin
-        shell: bash
-        run: |
-          set +e
-
-          for attempt in 1 2 3; do
-            echo "Build attempt $attempt of 3"
-
-            ./gradlew clean build \
-              --no-daemon \
-              --max-workers=2
-
-            STATUS=$?
-
-            if [ "$STATUS" -eq 0 ]; then
-              echo "VortexWorld build successful!"
-              exit 0
-            fi
-
-            echo "Build failed with exit code $STATUS"
-
-            if [ "$attempt" -lt 3 ]; then
-              echo "Waiting 30 seconds before retry..."
-              sleep 30
-            fi
-          done
-
-          echo "VortexWorld build failed after 3 attempts."
-          exit 1
+        run: gradle clean build --no-daemon --max-workers=2
 
       - name: Upload VortexWorld JAR
         uses: actions/upload-artifact@v4
