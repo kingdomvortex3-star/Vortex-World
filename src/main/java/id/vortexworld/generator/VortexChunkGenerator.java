@@ -121,7 +121,12 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 );
 
                 for (int y = minY; y <= height; y++) {
-                    data.setBlock(x, y, z, Material.STONE);
+                    data.setBlock(
+                            x,
+                            y,
+                            z,
+                            Material.STONE
+                    );
                 }
             }
         }
@@ -159,11 +164,14 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                         worldZ
                 );
 
+                Material surface = getSurfaceMaterial(biome);
+                Material filler = getFillerMaterial(biome);
+
                 data.setBlock(
                         x,
                         height,
                         z,
-                        getSurfaceMaterial(biome)
+                        surface
                 );
 
                 for (int depth = 1; depth <= 4; depth++) {
@@ -174,7 +182,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                                 x,
                                 y,
                                 z,
-                                Material.DIRT
+                                filler
                         );
                     }
                 }
@@ -241,7 +249,35 @@ public final class VortexChunkGenerator extends ChunkGenerator {
             return Material.MUD;
         }
 
+        if (biome.equals(Biome.MUSHROOM_FIELDS)) {
+            return Material.MYCELIUM;
+        }
+
         return Material.GRASS_BLOCK;
+    }
+
+    private Material getFillerMaterial(Biome biome) {
+
+        if (biome.equals(Biome.DESERT)
+                || biome.equals(Biome.BEACH)) {
+            return Material.SAND;
+        }
+
+        if (biome.equals(Biome.BADLANDS)
+                || biome.equals(Biome.ERODED_BADLANDS)) {
+            return Material.RED_SANDSTONE;
+        }
+
+        if (biome.equals(Biome.SWAMP)
+                || biome.equals(Biome.MANGROVE_SWAMP)) {
+            return Material.MUD;
+        }
+
+        if (biome.equals(Biome.MUSHROOM_FIELDS)) {
+            return Material.DIRT;
+        }
+
+        return Material.DIRT;
     }
 
     @Override
