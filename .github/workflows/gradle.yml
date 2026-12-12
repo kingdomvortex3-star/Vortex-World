@@ -5,18 +5,25 @@ on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: vortexworld-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build VortexWorld
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Repository
@@ -27,21 +34,45 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: gradle
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-cleanup: on-success
 
       - name: Grant Execute Permission
-        run: chmod +x gradlew || true
+        run: chmod +x gradlew
 
       - name: Build Plugin
+        shell: bash
         run: |
-          if [ -f ./gradlew ]; then
-            ./gradlew clean build
-          else
-            gradle clean build
-          fi
+          set +e
+
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt of 3"
+
+            ./gradlew clean build \
+              --no-daemon \
+              --max-workers=2
+
+            STATUS=$?
+
+            if [ "$STATUS" -eq 0 ]; then
+              echo "VortexWorld build successful!"
+              exit 0
+            fi
+
+            echo "Build failed with exit code $STATUS"
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "Waiting 30 seconds before retry..."
+              sleep 30
+            fi
+          done
+
+          echo "VortexWorld build failed after 3 attempts."
+          exit 1
 
       - name: Upload VortexWorld JAR
         uses: actions/upload-artifact@v4
@@ -49,3 +80,4 @@ jobs:
           name: VortexWorld-1.0.0
           path: build/libs/*.jar
           if-no-files-found: error
+          retention-days: 14
