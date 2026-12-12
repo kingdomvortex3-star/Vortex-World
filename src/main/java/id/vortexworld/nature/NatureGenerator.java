@@ -15,12 +15,29 @@ public final class NatureGenerator {
     private final TerrainEngine terrain;
     private final BiomeManager biomes;
 
+    private final boolean enabled;
+    private final boolean vegetationEnabled;
+    private final int treesPerChunk;
+
     public NatureGenerator(
             TerrainEngine terrain,
             BiomeManager biomes
     ) {
+        this(terrain, biomes, true, 12, true);
+    }
+
+    public NatureGenerator(
+            TerrainEngine terrain,
+            BiomeManager biomes,
+            boolean enabled,
+            int treesPerChunk,
+            boolean vegetationEnabled
+    ) {
         this.terrain = terrain;
         this.biomes = biomes;
+        this.enabled = enabled;
+        this.treesPerChunk = Math.max(0, Math.min(64, treesPerChunk));
+        this.vegetationEnabled = vegetationEnabled;
     }
 
     public void generate(
@@ -31,13 +48,22 @@ public final class NatureGenerator {
             int maxY,
             ChunkData data
     ) {
+        if (!enabled) {
+            return;
+        }
+
         Random random = new Random(
                 seed
                 ^ ((long) chunkX * 341873128712L)
                 ^ ((long) chunkZ * 132897987541L)
         );
 
-        for (int attempt = 0; attempt < 12; attempt++) {
+        int attempts = Math.max(
+                treesPerChunk,
+                vegetationEnabled ? 8 : 0
+        );
+
+        for (int attempt = 0; attempt < attempts; attempt++) {
 
             int x = 2 + random.nextInt(12);
             int z = 2 + random.nextInt(12);
@@ -47,7 +73,7 @@ public final class NatureGenerator {
 
             int y = terrain.getHeight(worldX, worldZ);
 
-            if (y < minY || y + 12 >= maxY) {
+            if (y < minY || y + 13 >= maxY) {
                 continue;
             }
 
@@ -63,11 +89,24 @@ public final class NatureGenerator {
                 continue;
             }
 
-            double treeChance = getTreeChance(biome);
+            if (attempt < treesPerChunk) {
+                double treeChance = getTreeChance(biome);
 
-            if (treeChance > 0.0
-                    && random.nextDouble() < treeChance) {
-                generateTree(
+                if (treeChance > 0.0
+                        && random.nextDouble() < treeChance) {
+                    generateTree(
+                            data,
+                            random,
+                            x,
+                            y + 1,
+                            z,
+                            biome
+                    );
+                }
+            }
+
+            if (vegetationEnabled) {
+                generateVegetation(
                         data,
                         random,
                         x,
@@ -76,15 +115,6 @@ public final class NatureGenerator {
                         biome
                 );
             }
-
-            generateVegetation(
-                    data,
-                    random,
-                    x,
-                    y + 1,
-                    z,
-                    biome
-            );
         }
     }
 
@@ -160,24 +190,30 @@ public final class NatureGenerator {
         if (biome == Biome.CHERRY_GROVE) {
             log = Material.CHERRY_LOG;
             leaves = Material.CHERRY_LEAVES;
+
         } else if (biome == Biome.JUNGLE) {
             log = Material.JUNGLE_LOG;
             leaves = Material.JUNGLE_LEAVES;
+
         } else if (biome == Biome.OLD_GROWTH_PINE_TAIGA
                 || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA
                 || biome == Biome.GROVE) {
             log = Material.SPRUCE_LOG;
             leaves = Material.SPRUCE_LEAVES;
+
         } else if (biome == Biome.DARK_FOREST) {
             log = Material.DARK_OAK_LOG;
             leaves = Material.DARK_OAK_LEAVES;
+
         } else if (biome == Biome.SAVANNA) {
             log = Material.ACACIA_LOG;
             leaves = Material.ACACIA_LEAVES;
+
         } else if (biome == Biome.SWAMP
                 || biome == Biome.MANGROVE_SWAMP) {
             log = Material.MANGROVE_LOG;
             leaves = Material.MANGROVE_LEAVES;
+
         } else {
             log = Material.OAK_LOG;
             leaves = Material.OAK_LEAVES;
@@ -200,8 +236,7 @@ public final class NatureGenerator {
                     x,
                     crownY,
                     z,
-                    leaves,
-                    height
+                    leaves
             );
             return;
         }
@@ -261,8 +296,7 @@ public final class NatureGenerator {
             int x,
             int crownY,
             int z,
-            Material leaves,
-            int height
+            Material leaves
     ) {
         for (int layer = 0; layer < 5; layer++) {
             int radius = Math.max(1, 3 - layer / 2);
