@@ -34,7 +34,6 @@ public final class VortexChunkGenerator extends ChunkGenerator {
             long seed,
             org.bukkit.configuration.file.FileConfiguration config
     ) {
-        int riverWidth = config.getInt("rivers.width", 5);
         int riverDepth = config.getInt("rivers.depth", 4);
 
         terrain = new TerrainEngine(
@@ -47,7 +46,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 config.getDouble("world.base-height", 76),
                 config.getDouble("world.min-terrain-height", 48),
                 config.getDouble("world.max-terrain-height", 145),
-                riverWidth,
+                config.getInt("rivers.width", 5),
                 riverDepth
         );
 
@@ -55,7 +54,10 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         nature = new NatureGenerator(
                 terrain,
-                biomeManager
+                biomeManager,
+                config.getBoolean("nature.enabled", true),
+                config.getInt("nature.trees-per-chunk", 12),
+                config.getBoolean("nature.vegetation", true)
         );
 
         river = new RiverGenerator(
@@ -92,9 +94,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public BiomeProvider getDefaultBiomeProvider(
-            WorldInfo worldInfo
-    ) {
+    public BiomeProvider getDefaultBiomeProvider(WorldInfo worldInfo) {
         return biomeManager;
     }
 
@@ -121,12 +121,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 );
 
                 for (int y = minY; y <= height; y++) {
-                    data.setBlock(
-                            x,
-                            y,
-                            z,
-                            Material.STONE
-                    );
+                    data.setBlock(x, y, z, Material.STONE);
                 }
             }
         }
@@ -167,23 +162,13 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 Material surface = getSurfaceMaterial(biome);
                 Material filler = getFillerMaterial(biome);
 
-                data.setBlock(
-                        x,
-                        height,
-                        z,
-                        surface
-                );
+                data.setBlock(x, height, z, surface);
 
                 for (int depth = 1; depth <= 4; depth++) {
                     int y = height - depth;
 
                     if (y >= minY) {
-                        data.setBlock(
-                                x,
-                                y,
-                                z,
-                                filler
-                        );
+                        data.setBlock(x, y, z, filler);
                     }
                 }
 
@@ -191,13 +176,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                     for (int y = height + 1;
                          y <= seaLevel && y < maxY;
                          y++) {
-
-                        data.setBlock(
-                                x,
-                                y,
-                                z,
-                                Material.WATER
-                        );
+                        data.setBlock(x, y, z, Material.WATER);
                     }
                 }
             }
@@ -231,26 +210,36 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private Material getSurfaceMaterial(Biome biome) {
 
-        if (biome.equals(Biome.DESERT)
-                || biome.equals(Biome.BADLANDS)
-                || biome.equals(Biome.ERODED_BADLANDS)
-                || biome.equals(Biome.BEACH)) {
+        if (biome == Biome.DESERT || biome == Biome.BEACH) {
             return Material.SAND;
         }
 
-        if (biome.equals(Biome.FROZEN_PEAKS)
-                || biome.equals(Biome.SNOWY_SLOPES)
-                || biome.equals(Biome.GROVE)) {
+        if (biome == Biome.BADLANDS) {
+            return Material.RED_SAND;
+        }
+
+        if (biome == Biome.ERODED_BADLANDS) {
+            return Material.TERRACOTTA;
+        }
+
+        if (biome == Biome.FROZEN_PEAKS
+                || biome == Biome.SNOWY_SLOPES
+                || biome == Biome.GROVE) {
             return Material.SNOW_BLOCK;
         }
 
-        if (biome.equals(Biome.SWAMP)
-                || biome.equals(Biome.MANGROVE_SWAMP)) {
+        if (biome == Biome.SWAMP
+                || biome == Biome.MANGROVE_SWAMP) {
             return Material.MUD;
         }
 
-        if (biome.equals(Biome.MUSHROOM_FIELDS)) {
+        if (biome == Biome.MUSHROOM_FIELDS) {
             return Material.MYCELIUM;
+        }
+
+        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
+                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
+            return Material.PODZOL;
         }
 
         return Material.GRASS_BLOCK;
@@ -258,23 +247,27 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private Material getFillerMaterial(Biome biome) {
 
-        if (biome.equals(Biome.DESERT)
-                || biome.equals(Biome.BEACH)) {
-            return Material.SAND;
+        if (biome == Biome.DESERT || biome == Biome.BEACH) {
+            return Material.SANDSTONE;
         }
 
-        if (biome.equals(Biome.BADLANDS)
-                || biome.equals(Biome.ERODED_BADLANDS)) {
+        if (biome == Biome.BADLANDS
+                || biome == Biome.ERODED_BADLANDS) {
             return Material.RED_SANDSTONE;
         }
 
-        if (biome.equals(Biome.SWAMP)
-                || biome.equals(Biome.MANGROVE_SWAMP)) {
+        if (biome == Biome.SWAMP
+                || biome == Biome.MANGROVE_SWAMP) {
             return Material.MUD;
         }
 
-        if (biome.equals(Biome.MUSHROOM_FIELDS)) {
+        if (biome == Biome.MUSHROOM_FIELDS) {
             return Material.DIRT;
+        }
+
+        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
+                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
+            return Material.COARSE_DIRT;
         }
 
         return Material.DIRT;
@@ -297,12 +290,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
 
-                data.setBlock(
-                        x,
-                        minY,
-                        z,
-                        Material.BEDROCK
-                );
+                data.setBlock(x, minY, z, Material.BEDROCK);
 
                 if (minY + 1 < data.getMaxHeight()) {
                     data.setBlock(
