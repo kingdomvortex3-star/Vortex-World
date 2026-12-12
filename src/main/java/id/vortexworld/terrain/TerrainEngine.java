@@ -16,6 +16,9 @@ public final class TerrainEngine {
     private final double minHeight;
     private final double maxHeight;
 
+    private final int riverWidth;
+    private final int riverDepth;
+
     public TerrainEngine(
             long seed,
             double continentalScale,
@@ -25,7 +28,9 @@ public final class TerrainEngine {
             double detailStrength,
             double baseHeight,
             double minHeight,
-            double maxHeight
+            double maxHeight,
+            int riverWidth,
+            int riverDepth
     ) {
         this.seed = seed;
         this.continentalScale = continentalScale;
@@ -36,6 +41,8 @@ public final class TerrainEngine {
         this.baseHeight = baseHeight;
         this.minHeight = minHeight;
         this.maxHeight = maxHeight;
+        this.riverWidth = Math.max(1, riverWidth);
+        this.riverDepth = Math.max(1, riverDepth);
     }
 
     public int getHeight(int x, int z) {
@@ -91,20 +98,19 @@ public final class TerrainEngine {
                 seed + 700
         );
 
-        double ridge = 1.0 - Math.abs(mountainNoise);
-
-        ridge = Math.pow(ridge, 1.7);
-
-        double secondaryRidge = 1.0 - Math.abs(
-                fbm(
-                        wx * mountainScale * 2.1,
-                        wz * mountainScale * 2.1,
-                        seed + 710
-                )
+        double ridge = Math.pow(
+                1.0 - Math.abs(mountainNoise),
+                1.7
         );
 
-        secondaryRidge = Math.pow(
-                secondaryRidge,
+        double secondaryRidge = Math.pow(
+                1.0 - Math.abs(
+                        fbm(
+                                wx * mountainScale * 2.1,
+                                wz * mountainScale * 2.1,
+                                seed + 710
+                        )
+                ),
                 2.0
         );
 
@@ -113,9 +119,7 @@ public final class TerrainEngine {
                 * mountainMask
                 * mountainStrength;
 
-        double foothills = hills
-                * mountainMask
-                * 12.0;
+        double foothills = hills * mountainMask * 12.0;
 
         double valleyNoise = fbm(
                 wx * 0.0028,
@@ -131,21 +135,8 @@ public final class TerrainEngine {
 
         double valleys = (1.0 - valleyMask) * 10.0;
 
-        double riverNoise = fbm(
-                wx * 0.0015,
-                wz * 0.0015,
-                seed + 900
-        );
-
-        double riverDistance = Math.abs(riverNoise);
-
-        double riverMask = 1.0 - smoothStep(
-                0.015,
-                0.045,
-                riverDistance
-        );
-
-        double riverDepth = riverMask * 7.0;
+        double river = getRiverFactor(x, z);
+        double riverCarve = river * riverDepth;
 
         double canyonNoise = fbm(
                 wx * 0.0011,
@@ -153,12 +144,10 @@ public final class TerrainEngine {
                 seed + 1000
         );
 
-        double canyonDistance = Math.abs(canyonNoise);
-
         double canyonMask = 1.0 - smoothStep(
                 0.008,
                 0.035,
-                canyonDistance
+                Math.abs(canyonNoise)
         );
 
         double canyonDepth = canyonMask * 18.0;
@@ -177,7 +166,7 @@ public final class TerrainEngine {
                 + mountains
                 + foothills
                 - valleys
-                - riverDepth
+                - riverCarve
                 - canyonDepth;
 
         terrain += erosion * 2.0;
@@ -192,6 +181,46 @@ public final class TerrainEngine {
         terrain = Math.min(maxHeight, terrain);
 
         return (int) Math.round(terrain);
+    }
+
+    public double getRiverFactor(int x, int z) {
+
+        double warpX = fbm(
+                x * 0.0012,
+                z * 0.0012,
+                seed + 100
+        ) * 45.0;
+
+        double warpZ = fbm(
+                x * 0.0012,
+                z * 0.0012,
+                seed + 200
+        ) * 45.0;
+
+        double wx = x + warpX;
+        double wz = z + warpZ;
+
+        double riverNoise = fbm(
+                wx * 0.0015,
+                wz * 0.0015,
+                seed + 900
+        );
+
+        double inner = Math.max(
+                0.0005,
+                riverWidth * 0.00025
+        );
+
+        double outer = Math.max(
+                inner + 0.001,
+                riverWidth * 0.0015
+        );
+
+        return 1.0 - smoothStep(
+                inner,
+                outer,
+                Math.abs(riverNoise)
+        );
     }
 
     private double fbm(
@@ -213,7 +242,6 @@ public final class TerrainEngine {
             ) * amplitude;
 
             maxAmplitude += amplitude;
-
             amplitude *= 0.5;
             frequency *= 2.0;
         }
