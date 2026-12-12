@@ -7,12 +7,12 @@ group = 'id.vortexworld'
 version = '1.0.0'
 
 repositories {
-    mavenCentral()
-
     maven {
         name = 'papermc'
         url = 'https://repo.papermc.io/repository/maven-public/'
     }
+
+    mavenCentral()
 }
 
 dependencies {
@@ -28,6 +28,10 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 25
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
 }
 
 processResources {
