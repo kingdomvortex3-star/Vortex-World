@@ -35,7 +35,7 @@ dungeons:
 
 nature:
   enabled: true
-  trees-per-chunk: 9
+  trees-per-chunk: 12
   vegetation: true
 
 generation:
