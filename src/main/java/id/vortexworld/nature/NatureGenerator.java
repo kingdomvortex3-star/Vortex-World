@@ -32,21 +32,22 @@ public final class NatureGenerator {
             ChunkData data
     ) {
         Random random = new Random(
-                seed ^ ((long) chunkX * 341873128712L)
+                seed
+                ^ ((long) chunkX * 341873128712L)
                 ^ ((long) chunkZ * 132897987541L)
         );
 
-        for (int attempt = 0; attempt < 9; attempt++) {
+        for (int attempt = 0; attempt < 12; attempt++) {
 
-            int x = 3 + random.nextInt(10);
-            int z = 3 + random.nextInt(10);
+            int x = 2 + random.nextInt(12);
+            int z = 2 + random.nextInt(12);
 
             int worldX = chunkX * 16 + x;
             int worldZ = chunkZ * 16 + z;
 
             int y = terrain.getHeight(worldX, worldZ);
 
-            if (y < minY || y + 10 >= maxY) {
+            if (y < minY || y + 12 >= maxY) {
                 continue;
             }
 
@@ -56,14 +57,24 @@ public final class NatureGenerator {
                     worldZ
             );
 
-            if (data.getType(x, y, z) != Material.GRASS_BLOCK) {
+            Material ground = data.getType(x, y, z);
+
+            if (!canGrowOn(ground)) {
                 continue;
             }
 
-            if (isForest(biome)) {
-                if (random.nextDouble() < 0.65) {
-                    generateTree(data, random, x, y + 1, z, biome);
-                }
+            double treeChance = getTreeChance(biome);
+
+            if (treeChance > 0.0
+                    && random.nextDouble() < treeChance) {
+                generateTree(
+                        data,
+                        random,
+                        x,
+                        y + 1,
+                        z,
+                        biome
+                );
             }
 
             generateVegetation(
@@ -77,15 +88,62 @@ public final class NatureGenerator {
         }
     }
 
-    private boolean isForest(Biome biome) {
-        return biome.equals(Biome.FOREST)
-                || biome.equals(Biome.DARK_FOREST)
-                || biome.equals(Biome.JUNGLE)
-                || biome.equals(Biome.CHERRY_GROVE)
-                || biome.equals(Biome.OLD_GROWTH_PINE_TAIGA)
-                || biome.equals(Biome.OLD_GROWTH_SPRUCE_TAIGA)
-                || biome.equals(Biome.WINDSWEPT_FOREST)
-                || biome.equals(Biome.GROVE);
+    private boolean canGrowOn(Material material) {
+        return material == Material.GRASS_BLOCK
+                || material == Material.DIRT
+                || material == Material.COARSE_DIRT
+                || material == Material.PODZOL
+                || material == Material.MYCELIUM
+                || material == Material.MOSS_BLOCK
+                || material == Material.ROOTED_DIRT
+                || material == Material.MUD;
+    }
+
+    private double getTreeChance(Biome biome) {
+
+        if (biome == Biome.DARK_FOREST) {
+            return 0.78;
+        }
+
+        if (biome == Biome.JUNGLE) {
+            return 0.82;
+        }
+
+        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
+                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
+            return 0.72;
+        }
+
+        if (biome == Biome.FOREST) {
+            return 0.58;
+        }
+
+        if (biome == Biome.CHERRY_GROVE) {
+            return 0.42;
+        }
+
+        if (biome == Biome.WINDSWEPT_FOREST) {
+            return 0.32;
+        }
+
+        if (biome == Biome.GROVE) {
+            return 0.28;
+        }
+
+        if (biome == Biome.MEADOW) {
+            return 0.08;
+        }
+
+        if (biome == Biome.SAVANNA) {
+            return 0.16;
+        }
+
+        if (biome == Biome.SWAMP
+                || biome == Biome.MANGROVE_SWAMP) {
+            return 0.32;
+        }
+
+        return 0.0;
     }
 
     private void generateTree(
@@ -99,26 +157,33 @@ public final class NatureGenerator {
         Material log;
         Material leaves;
 
-        if (biome.equals(Biome.CHERRY_GROVE)) {
+        if (biome == Biome.CHERRY_GROVE) {
             log = Material.CHERRY_LOG;
             leaves = Material.CHERRY_LEAVES;
-        } else if (biome.equals(Biome.JUNGLE)) {
+        } else if (biome == Biome.JUNGLE) {
             log = Material.JUNGLE_LOG;
             leaves = Material.JUNGLE_LEAVES;
-        } else if (biome.equals(Biome.OLD_GROWTH_PINE_TAIGA)
-                || biome.equals(Biome.OLD_GROWTH_SPRUCE_TAIGA)
-                || biome.equals(Biome.GROVE)) {
+        } else if (biome == Biome.OLD_GROWTH_PINE_TAIGA
+                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA
+                || biome == Biome.GROVE) {
             log = Material.SPRUCE_LOG;
             leaves = Material.SPRUCE_LEAVES;
-        } else if (biome.equals(Biome.DARK_FOREST)) {
+        } else if (biome == Biome.DARK_FOREST) {
             log = Material.DARK_OAK_LOG;
             leaves = Material.DARK_OAK_LEAVES;
+        } else if (biome == Biome.SAVANNA) {
+            log = Material.ACACIA_LOG;
+            leaves = Material.ACACIA_LEAVES;
+        } else if (biome == Biome.SWAMP
+                || biome == Biome.MANGROVE_SWAMP) {
+            log = Material.MANGROVE_LOG;
+            leaves = Material.MANGROVE_LEAVES;
         } else {
             log = Material.OAK_LOG;
             leaves = Material.OAK_LEAVES;
         }
 
-        int height = 4 + random.nextInt(3);
+        int height = getTreeHeight(random, biome);
 
         for (int i = 0; i < height; i++) {
             setBlock(data, x, y + i, z, log);
@@ -126,15 +191,32 @@ public final class NatureGenerator {
 
         int crownY = y + height - 1;
 
+        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
+                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA
+                || biome == Biome.GROVE
+                || biome == Biome.SAVANNA) {
+            generateConicalLeaves(
+                    data,
+                    x,
+                    crownY,
+                    z,
+                    leaves,
+                    height
+            );
+            return;
+        }
+
+        int radius = biome == Biome.JUNGLE ? 3 : 2;
+
         for (int layer = 0; layer < 3; layer++) {
-            int radius = layer == 2 ? 1 : 2;
+            int layerRadius = layer == 2 ? 1 : radius;
             int leafY = crownY + layer - 1;
 
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
+            for (int dx = -layerRadius; dx <= layerRadius; dx++) {
+                for (int dz = -layerRadius; dz <= layerRadius; dz++) {
 
-                    if (Math.abs(dx) == radius
-                            && Math.abs(dz) == radius
+                    if (Math.abs(dx) == layerRadius
+                            && Math.abs(dz) == layerRadius
                             && random.nextBoolean()) {
                         continue;
                     }
@@ -153,6 +235,60 @@ public final class NatureGenerator {
         setLeaf(data, x, crownY + 2, z, leaves);
     }
 
+    private int getTreeHeight(Random random, Biome biome) {
+        if (biome == Biome.JUNGLE) {
+            return 7 + random.nextInt(5);
+        }
+
+        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
+                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
+            return 7 + random.nextInt(4);
+        }
+
+        if (biome == Biome.CHERRY_GROVE) {
+            return 4 + random.nextInt(3);
+        }
+
+        if (biome == Biome.SAVANNA) {
+            return 4 + random.nextInt(2);
+        }
+
+        return 4 + random.nextInt(3);
+    }
+
+    private void generateConicalLeaves(
+            ChunkData data,
+            int x,
+            int crownY,
+            int z,
+            Material leaves,
+            int height
+    ) {
+        for (int layer = 0; layer < 5; layer++) {
+            int radius = Math.max(1, 3 - layer / 2);
+            int leafY = crownY - 2 + layer;
+
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+
+                    if (Math.abs(dx) + Math.abs(dz) > radius * 2) {
+                        continue;
+                    }
+
+                    setLeaf(
+                            data,
+                            x + dx,
+                            leafY,
+                            z + dz,
+                            leaves
+                    );
+                }
+            }
+        }
+
+        setLeaf(data, x, crownY + 1, z, leaves);
+    }
+
     private void generateVegetation(
             ChunkData data,
             Random random,
@@ -161,30 +297,57 @@ public final class NatureGenerator {
             int z,
             Biome biome
     ) {
-        if (random.nextDouble() > 0.45) {
+        if (random.nextDouble() > 0.52) {
             return;
         }
 
         Material plant;
 
-        if (biome.equals(Biome.CHERRY_GROVE)) {
-            plant = random.nextBoolean()
+        if (biome == Biome.CHERRY_GROVE) {
+            plant = random.nextInt(3) == 0
                     ? Material.PINK_PETALS
                     : Material.SHORT_GRASS;
-        } else if (biome.equals(Biome.SWAMP)
-                || biome.equals(Biome.MANGROVE_SWAMP)) {
-            plant = Material.FERN;
-        } else if (biome.equals(Biome.MEADOW)) {
+
+        } else if (biome == Biome.SWAMP
+                || biome == Biome.MANGROVE_SWAMP) {
             plant = random.nextBoolean()
-                    ? Material.POPPY
-                    : Material.DANDELION;
+                    ? Material.FERN
+                    : Material.SHORT_GRASS;
+
+        } else if (biome == Biome.MEADOW) {
+            int choice = random.nextInt(5);
+
+            plant = switch (choice) {
+                case 0 -> Material.POPPY;
+                case 1 -> Material.DANDELION;
+                case 2 -> Material.AZURE_BLUET;
+                case 3 -> Material.OXEYE_DAISY;
+                default -> Material.SHORT_GRASS;
+            };
+
+        } else if (biome == Biome.BADLANDS
+                || biome == Biome.ERODED_BADLANDS
+                || biome == Biome.DESERT) {
+            plant = Material.DEAD_BUSH;
+
+        } else if (biome == Biome.JUNGLE) {
+            plant = random.nextBoolean()
+                    ? Material.FERN
+                    : Material.SHORT_GRASS;
+
         } else {
-            plant = random.nextBoolean()
-                    ? Material.SHORT_GRASS
-                    : Material.TALL_GRASS;
+            int choice = random.nextInt(4);
+
+            plant = switch (choice) {
+                case 0 -> Material.FERN;
+                case 1 -> Material.SHORT_GRASS;
+                case 2 -> Material.TALL_GRASS;
+                default -> Material.DANDELION;
+            };
         }
 
-        if (y < data.getMaxHeight()
+        if (y >= data.getMinHeight()
+                && y < data.getMaxHeight()
                 && data.getType(x, y, z) == Material.AIR) {
             data.setBlock(x, y, z, plant);
         }
@@ -197,7 +360,8 @@ public final class NatureGenerator {
             int z,
             Material material
     ) {
-        if (x < 0 || x >= 16 || z < 0 || z >= 16
+        if (x < 0 || x >= 16
+                || z < 0 || z >= 16
                 || y < data.getMinHeight()
                 || y >= data.getMaxHeight()) {
             return;
@@ -213,15 +377,14 @@ public final class NatureGenerator {
             int z,
             Material leaves
     ) {
-        if (x < 0 || x >= 16 || z < 0 || z >= 16
+        if (x < 0 || x >= 16
+                || z < 0 || z >= 16
                 || y < data.getMinHeight()
                 || y >= data.getMaxHeight()) {
             return;
         }
 
-        Material current = data.getType(x, y, z);
-
-        if (current == Material.AIR) {
+        if (data.getType(x, y, z) == Material.AIR) {
             data.setBlock(x, y, z, leaves);
         }
     }
