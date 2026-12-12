@@ -21,7 +21,21 @@ structures:
   enabled: true
   frequency: moderate
 
+rivers:
+  enabled: true
+  frequency: moderate
+  width: 5
+  depth: 4
+  water-level-offset: 0
+  generate-waterfalls: true
+  waterfall-min-height: 4
+
 generation:
   bedrock: true
   vanilla-decorations: true
   vanilla-structures: true
+
+nature:
+  enabled: true
+  trees-per-chunk: 9
+  vegetation: true
