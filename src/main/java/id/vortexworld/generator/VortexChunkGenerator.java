@@ -1,10 +1,13 @@
 
 package id.vortexworld.generator;
 
+import id.vortexworld.biome.BiomeManager;
 import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.Material;
 import org.bukkit.HeightMap;
+import org.bukkit.block.Biome;
+import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
 
@@ -13,6 +16,8 @@ import java.util.Random;
 public final class VortexChunkGenerator extends ChunkGenerator {
 
     private final TerrainEngine terrain;
+    private final BiomeManager biomeManager;
+
     private final int seaLevel;
     private final boolean generateBedrock;
     private final boolean decorations;
@@ -34,10 +39,19 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 config.getDouble("world.max-terrain-height", 145)
         );
 
+        this.biomeManager = new BiomeManager(seed);
+
         this.seaLevel = config.getInt("world.sea-level", 62);
         this.generateBedrock = config.getBoolean("generation.bedrock", true);
         this.decorations = config.getBoolean("generation.vanilla-decorations", true);
         this.structures = config.getBoolean("generation.vanilla-structures", true);
+    }
+
+    @Override
+    public BiomeProvider getDefaultBiomeProvider(
+            org.bukkit.generator.WorldInfo worldInfo
+    ) {
+        return biomeManager;
     }
 
     @Override
@@ -58,8 +72,9 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 int worldZ = chunkZ * 16 + z;
 
                 int height = terrain.getHeight(worldX, worldZ);
+                height = Math.min(height, maxY - 1);
 
-                for (int y = minY; y <= height && y < maxY; y++) {
+                for (int y = minY; y <= height; y++) {
                     data.setBlock(x, y, z, Material.STONE);
                 }
             }
@@ -84,12 +99,21 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 int worldZ = chunkZ * 16 + z;
 
                 int height = terrain.getHeight(worldX, worldZ);
+                height = Math.min(height, maxY - 1);
 
-                if (height >= maxY || height < minY) {
+                if (height < minY) {
                     continue;
                 }
 
-                data.setBlock(x, height, z, Material.GRASS_BLOCK);
+                Biome biome = biomeManager.selectBiome(
+                        worldX,
+                        height,
+                        worldZ
+                );
+
+                Material surface = getSurfaceMaterial(biome);
+
+                data.setBlock(x, height, z, surface);
 
                 for (int depth = 1; depth <= 4; depth++) {
                     int y = height - depth;
@@ -108,6 +132,32 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         }
     }
 
+    private Material getSurfaceMaterial(Biome biome) {
+
+        if (biome.equals(Biome.DESERT)
+                || biome.equals(Biome.BADLANDS)
+                || biome.equals(Biome.ERODED_BADLANDS)) {
+            return Material.SAND;
+        }
+
+        if (biome.equals(Biome.FROZEN_PEAKS)
+                || biome.equals(Biome.SNOWY_SLOPES)
+                || biome.equals(Biome.GROVE)) {
+            return Material.SNOW_BLOCK;
+        }
+
+        if (biome.equals(Biome.BEACH)) {
+            return Material.SAND;
+        }
+
+        if (biome.equals(Biome.SWAMP)
+                || biome.equals(Biome.MANGROVE_SWAMP)) {
+            return Material.MUD;
+        }
+
+        return Material.GRASS_BLOCK;
+    }
+
     @Override
     public void generateBedrock(
             WorldInfo worldInfo,
@@ -124,6 +174,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
+
                 data.setBlock(x, minY, z, Material.BEDROCK);
 
                 if (minY + 1 < data.getMaxHeight()) {
