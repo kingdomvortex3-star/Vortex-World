@@ -39,12 +39,7 @@ public final class BiomeManager extends BiomeProvider {
     }
 
     @Override
-    public Biome getBiome(
-            WorldInfo worldInfo,
-            int x,
-            int y,
-            int z
-    ) {
+    public Biome getBiome(WorldInfo worldInfo, int x, int y, int z) {
         return selectBiome(x, y, z);
     }
 
@@ -55,114 +50,166 @@ public final class BiomeManager extends BiomeProvider {
 
     public Biome selectBiome(int x, int y, int z) {
 
+        double warpX = fbm(
+                x * 0.00035,
+                z * 0.00035,
+                seed + 5100
+        ) * 180.0;
+
+        double warpZ = fbm(
+                x * 0.00035,
+                z * 0.00035,
+                seed + 5200
+        ) * 180.0;
+
+        double px = x + warpX;
+        double pz = z + warpZ;
+
         double temperature = fbm(
-                x * 0.0008,
-                z * 0.0008,
+                px * 0.00045,
+                pz * 0.00045,
                 seed + 100
         );
 
         double humidity = fbm(
-                x * 0.001,
-                z * 0.001,
+                px * 0.00055,
+                pz * 0.00055,
                 seed + 200
         );
 
         double region = fbm(
-                x * 0.002,
-                z * 0.002,
+                px * 0.00085,
+                pz * 0.00085,
                 seed + 300
         );
 
-        double variation = fbm(
-                x * 0.0004,
-                z * 0.0004,
+        double detail = fbm(
+                px * 0.0022,
+                pz * 0.0022,
                 seed + 400
         );
 
-        // Wilayah pegunungan tinggi.
-        if (y >= 125) {
-            if (temperature < -0.25) {
+        double ancient = fbm(
+                px * 0.0007,
+                pz * 0.0007,
+                seed + 500
+        );
+
+        double elevationTemperature = temperature
+                - Math.max(0, y - 90) * 0.006;
+
+        // Pegunungan tinggi.
+        if (y >= 132) {
+            if (elevationTemperature < -0.12) {
                 return Biome.FROZEN_PEAKS;
             }
 
             return Biome.JAGGED_PEAKS;
         }
 
-        // Lereng pegunungan.
-        if (y >= 105 && region > 0.05) {
-            if (temperature < -0.15) {
+        // Lereng dan dataran tinggi.
+        if (y >= 112 && region > -0.25) {
+            if (elevationTemperature < -0.18) {
                 return Biome.SNOWY_SLOPES;
+            }
+
+            if (humidity > 0.05) {
+                return Biome.GROVE;
             }
 
             return Biome.MEADOW;
         }
 
-        // Gurun dan wilayah kering.
-        if (temperature > 0.25 && humidity < -0.25) {
-            return variation > 0.1
+        // Dataran tinggi berhutan.
+        if (y >= 96 && region > 0.38) {
+            return elevationTemperature < -0.2
+                    ? Biome.GROVE
+                    : Biome.MEADOW;
+        }
+
+        // Gurun dan ngarai merah.
+        if (elevationTemperature > 0.24 && humidity < -0.2) {
+            if (detail > 0.2 || region < -0.35) {
+                return Biome.ERODED_BADLANDS;
+            }
+
+            return ancient > 0.0
                     ? Biome.BADLANDS
                     : Biome.DESERT;
         }
 
-        // Wilayah sabana.
-        if (temperature > 0.2 && humidity < 0.0) {
+        // Sabana.
+        if (elevationTemperature > 0.16 && humidity < 0.08) {
             return Biome.SAVANNA;
         }
 
         // Hutan tropis.
-        if (humidity > 0.35 && temperature > 0.1) {
-            return Biome.JUNGLE;
+        if (elevationTemperature > 0.08 && humidity > 0.28) {
+            return detail > 0.48
+                    ? Biome.JUNGLE
+                    : Biome.JUNGLE;
         }
 
         // Rawa.
-        if (humidity > 0.4 && temperature < 0.1) {
-            return Biome.SWAMP;
+        if (humidity > 0.42 && elevationTemperature > -0.08) {
+            return region > 0.2
+                    ? Biome.MANGROVE_SWAMP
+                    : Biome.SWAMP;
         }
 
-        // Hutan jamur.
-        if (region < -0.65 && humidity > 0.0) {
+        // Wilayah jamur langka.
+        if (region < -0.68 && humidity > -0.05) {
             return Biome.MUSHROOM_FIELDS;
         }
 
         // Hutan sakura.
-        if (region > 0.45 && temperature > -0.1) {
+        if (region > 0.48
+                && elevationTemperature > -0.12
+                && humidity > -0.1) {
             return Biome.CHERRY_GROVE;
         }
 
-        // Hutan kuno.
-        if (variation > 0.35) {
-            return Biome.OLD_GROWTH_PINE_TAIGA;
+        // Hutan purba.
+        if (ancient > 0.32 && humidity > -0.05) {
+            return temperature < -0.15
+                    ? Biome.OLD_GROWTH_SPRUCE_TAIGA
+                    : Biome.OLD_GROWTH_PINE_TAIGA;
         }
 
-        // Hutan lebat.
-        if (humidity > 0.1) {
+        // Hutan dingin.
+        if (elevationTemperature < -0.32) {
+            return region > 0.0
+                    ? Biome.GROVE
+                    : Biome.OLD_GROWTH_SPRUCE_TAIGA;
+        }
+
+        // Hutan lebat dan wilayah berbukit.
+        if (humidity > 0.12) {
+            if (region > 0.3) {
+                return Biome.WINDSWEPT_FOREST;
+            }
+
             return Biome.DARK_FOREST;
         }
 
-        // Wilayah dingin.
-        if (temperature < -0.35) {
-            return Biome.OLD_GROWTH_SPRUCE_TAIGA;
-        }
-
-        // Perbukitan terbuka.
-        if (region > 0.2) {
+        if (region > 0.32 && humidity > -0.15) {
             return Biome.WINDSWEPT_FOREST;
         }
 
-        return humidity > -0.1
-                ? Biome.FOREST
-                : Biome.PLAINS;
+        if (humidity > -0.08) {
+            return Biome.FOREST;
+        }
+
+        return Biome.PLAINS;
     }
 
     private double fbm(double x, double z, long offset) {
-
         double result = 0.0;
         double amplitude = 1.0;
         double frequency = 1.0;
         double maxAmplitude = 0.0;
 
-        for (int octave = 0; octave < 4; octave++) {
-
+        for (int octave = 0; octave < 5; octave++) {
             result += noise(
                     x * frequency,
                     z * frequency,
@@ -178,7 +225,6 @@ public final class BiomeManager extends BiomeProvider {
     }
 
     private double noise(double x, double z, long offset) {
-
         int x0 = floor(x);
         int z0 = floor(z);
 
@@ -198,7 +244,6 @@ public final class BiomeManager extends BiomeProvider {
     }
 
     private double value(int x, int z, long offset) {
-
         long hash = seed ^ offset;
 
         hash ^= (long) x * 341873128712L;
