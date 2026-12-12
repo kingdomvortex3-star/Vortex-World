@@ -47,7 +47,9 @@ public final class WorldManager {
         creator.seed(seed);
 
         switch (type.toLowerCase()) {
-            case "normal" -> creator.generator(null);
+            case "normal" -> {
+    // Menggunakan generator vanilla.
+            }
 
             case "vortex" -> creator.generator(
                     new VortexChunkGenerator(seed, plugin.getConfig())
