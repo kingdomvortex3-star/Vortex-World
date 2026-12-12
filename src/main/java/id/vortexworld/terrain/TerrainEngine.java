@@ -28,14 +28,11 @@ public final class TerrainEngine {
             double maxHeight
     ) {
         this.seed = seed;
-
         this.continentalScale = continentalScale;
         this.detailScale = detailScale;
         this.mountainScale = mountainScale;
-
         this.mountainStrength = mountainStrength;
         this.detailStrength = detailStrength;
-
         this.baseHeight = baseHeight;
         this.minHeight = minHeight;
         this.maxHeight = maxHeight;
@@ -43,57 +40,51 @@ public final class TerrainEngine {
 
     public int getHeight(int x, int z) {
 
-        // Domain warping untuk membuat daratan lebih natural.
         double warpX = fbm(
-                x * 0.0015,
-                z * 0.0015,
+                x * 0.0012,
+                z * 0.0012,
                 seed + 100
-        ) * 35.0;
+        ) * 45.0;
 
         double warpZ = fbm(
-                x * 0.0015,
-                z * 0.0015,
+                x * 0.0012,
+                z * 0.0012,
                 seed + 200
-        ) * 35.0;
+        ) * 45.0;
 
         double wx = x + warpX;
         double wz = z + warpZ;
 
-        // Continental terrain.
         double continental = fbm(
                 wx * continentalScale,
                 wz * continentalScale,
                 seed + 300
         );
 
-        // Detail permukaan.
         double detail = fbm(
                 wx * detailScale,
                 wz * detailScale,
                 seed + 400
         );
 
-        // Bukit skala menengah.
         double hills = fbm(
-                wx * 0.012,
-                wz * 0.012,
+                wx * 0.009,
+                wz * 0.009,
                 seed + 500
         );
 
-        // Area pembentukan pegunungan.
         double mountainRegion = fbm(
-                wx * 0.0025,
-                wz * 0.0025,
+                wx * 0.002,
+                wz * 0.002,
                 seed + 600
         );
 
         double mountainMask = smoothStep(
-                0.05,
-                0.65,
+                -0.05,
+                0.55,
                 mountainRegion
         );
 
-        // Bentuk punggung gunung.
         double mountainNoise = fbm(
                 wx * mountainScale,
                 wz * mountainScale,
@@ -102,59 +93,99 @@ public final class TerrainEngine {
 
         double ridge = 1.0 - Math.abs(mountainNoise);
 
-        ridge = ridge * ridge;
+        ridge = Math.pow(ridge, 1.7);
 
-        // Variasi ketinggian gunung.
+        double secondaryRidge = 1.0 - Math.abs(
+                fbm(
+                        wx * mountainScale * 2.1,
+                        wz * mountainScale * 2.1,
+                        seed + 710
+                )
+        );
+
+        secondaryRidge = Math.pow(
+                secondaryRidge,
+                2.0
+        );
+
         double mountains =
-                ridge * mountainMask * mountainStrength;
+                (ridge * 0.75 + secondaryRidge * 0.25)
+                * mountainMask
+                * mountainStrength;
 
-        // Pembentukan lembah.
+        double foothills = hills
+                * mountainMask
+                * 12.0;
+
         double valleyNoise = fbm(
-                wx * 0.0035,
-                wz * 0.0035,
+                wx * 0.0028,
+                wz * 0.0028,
                 seed + 800
         );
 
         double valleyMask = smoothStep(
-                0.15,
-                0.75,
+                -0.25,
+                0.45,
                 valleyNoise
         );
 
-        double valleys = (1.0 - valleyMask) * 8.0;
+        double valleys = (1.0 - valleyMask) * 10.0;
 
-        // Canyon dengan jalur yang berkelok.
-        double canyonNoise = fbm(
-                wx * 0.0018,
-                wz * 0.0018,
+        double riverNoise = fbm(
+                wx * 0.0015,
+                wz * 0.0015,
                 seed + 900
         );
 
-        double canyonLine = Math.abs(canyonNoise);
+        double riverDistance = Math.abs(riverNoise);
 
-        double canyonMask = 1.0 - smoothStep(
+        double riverMask = 1.0 - smoothStep(
                 0.015,
-                0.055,
-                canyonLine
+                0.045,
+                riverDistance
         );
 
-        double canyonDepth = canyonMask * 13.0;
+        double riverDepth = riverMask * 7.0;
 
-        // Gabungan semua komponen terrain.
+        double canyonNoise = fbm(
+                wx * 0.0011,
+                wz * 0.0011,
+                seed + 1000
+        );
+
+        double canyonDistance = Math.abs(canyonNoise);
+
+        double canyonMask = 1.0 - smoothStep(
+                0.008,
+                0.035,
+                canyonDistance
+        );
+
+        double canyonDepth = canyonMask * 18.0;
+
+        double erosion = fbm(
+                wx * 0.018,
+                wz * 0.018,
+                seed + 1100
+        );
+
         double terrain =
                 baseHeight
-                + continental * 20.0
-                + hills * 9.0
+                + continental * 22.0
+                + hills * 8.0
                 + detail * detailStrength
                 + mountains
+                + foothills
                 - valleys
+                - riverDepth
                 - canyonDepth;
 
-        // Detail lereng tambahan.
+        terrain += erosion * 2.0;
+
         terrain += fbm(
-                wx * 0.035,
-                wz * 0.035,
-                seed + 1000
+                wx * 0.04,
+                wz * 0.04,
+                seed + 1200
         ) * 1.5;
 
         terrain = Math.max(minHeight, terrain);
@@ -163,14 +194,17 @@ public final class TerrainEngine {
         return (int) Math.round(terrain);
     }
 
-    private double fbm(double x, double z, long offset) {
-
+    private double fbm(
+            double x,
+            double z,
+            long offset
+    ) {
         double total = 0.0;
         double amplitude = 1.0;
         double frequency = 1.0;
         double maxAmplitude = 0.0;
 
-        for (int octave = 0; octave < 4; octave++) {
+        for (int octave = 0; octave < 5; octave++) {
 
             total += noise(
                     x * frequency,
@@ -187,8 +221,11 @@ public final class TerrainEngine {
         return total / maxAmplitude;
     }
 
-    private double noise(double x, double z, long offset) {
-
+    private double noise(
+            double x,
+            double z,
+            long offset
+    ) {
         int x0 = fastFloor(x);
         int z0 = fastFloor(z);
 
@@ -203,14 +240,18 @@ public final class TerrainEngine {
         double c = value(x0, z1, offset);
         double d = value(x1, z1, offset);
 
-        double top = lerp(a, b, fx);
-        double bottom = lerp(c, d, fx);
-
-        return lerp(top, bottom, fz);
+        return lerp(
+                lerp(a, b, fx),
+                lerp(c, d, fx),
+                fz
+        );
     }
 
-    private double value(int x, int z, long offset) {
-
+    private double value(
+            int x,
+            int z,
+            long offset
+    ) {
         long hash = seed ^ offset;
 
         hash ^= (long) x * 341873128712L;
@@ -228,25 +269,35 @@ public final class TerrainEngine {
     }
 
     private double fade(double t) {
-        return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+        return t * t * t
+                * (t * (t * 6.0 - 15.0) + 10.0);
     }
 
-    private double lerp(double a, double b, double t) {
+    private double lerp(
+            double a,
+            double b,
+            double t
+    ) {
         return a + (b - a) * t;
     }
 
-    private double smoothStep(double edge0, double edge1, double value) {
-
+    private double smoothStep(
+            double edge0,
+            double edge1,
+            double value
+    ) {
         double t = Math.max(
                 0.0,
-                Math.min(1.0, (value - edge0) / (edge1 - edge0))
+                Math.min(
+                        1.0,
+                        (value - edge0) / (edge1 - edge0)
+                )
         );
 
         return t * t * (3.0 - 2.0 * t);
     }
 
     private int fastFloor(double value) {
-
         int integer = (int) value;
 
         return value < integer
