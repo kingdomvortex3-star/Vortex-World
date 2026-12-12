@@ -2,9 +2,8 @@
 settings:
   prefix: "ᴠᴏʀᴛᴇxᴡᴏʀʟᴅ"
   default-generator: "vortex"
-
+  
 world:
-  default-seed: 0
   sea-level: 62
   base-height: 76
   max-terrain-height: 145
