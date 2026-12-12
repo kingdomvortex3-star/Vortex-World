@@ -1,0 +1,27 @@
+
+settings:
+  prefix: "ᴠᴏʀᴛᴇxᴡᴏʀʟᴅ"
+  default-generator: "vortex"
+
+world:
+  default-seed: 0
+  sea-level: 62
+  base-height: 76
+  max-terrain-height: 145
+  min-terrain-height: 48
+
+terrain:
+  continental-scale: 0.004
+  detail-scale: 0.025
+  mountain-scale: 0.009
+  mountain-strength: 28.0
+  detail-strength: 7.0
+
+structures:
+  enabled: true
+  frequency: moderate
+
+generation:
+  bedrock: true
+  vanilla-decorations: true
+  vanilla-structures: true
