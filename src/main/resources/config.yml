@@ -51,3 +51,6 @@ caves:
   threshold: 0.43
   tunnel-threshold: 0.94
   cavern-threshold: 0.68
+
+  decorations: true
+  decoration-attempts: 100
