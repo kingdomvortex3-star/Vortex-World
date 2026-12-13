@@ -112,6 +112,61 @@ public final class CaveGenerator {
                 double waterLevel = seaLevel - 22
                         + waterPocket * 5.0;
 
+                /*
+                 * Massive cavern region.
+                 * The horizontal field creates large underground regions.
+                 */
+                double cavernRegion = noise2D(
+                        worldX * 0.0065,
+                        worldZ * 0.0065,
+                        74021L
+                );
+
+                /*
+                 * Each region has its own chamber center and height.
+                 * This prevents all caverns from appearing at one level.
+                 */
+                double chamberCenterNoise = noise2D(
+                        worldX * 0.011,
+                        worldZ * 0.011,
+                        74023L
+                );
+
+                double chamberCenterY = minimumCaveY
+                        + 48.0
+                        + (chamberCenterNoise + 1.0) * 25.0;
+
+                double chamberRadiusNoise = noise2D(
+                        worldX * 0.009,
+                        worldZ * 0.009,
+                        74029L
+                );
+
+                double chamberHeight = 19.0
+                        + (chamberRadiusNoise + 1.0) * 10.0;
+
+                /*
+                 * Irregular chamber boundaries.
+                 */
+                double chamberShape = noise3D(
+                        worldX * 0.014,
+                        0.0,
+                        worldZ * 0.014,
+                        74031L
+                );
+
+                /*
+                 * Natural stone pillars inside massive caverns.
+                 * These remain solid while surrounding stone is carved.
+                 */
+                double pillarNoise = noise2D(
+                        worldX * 0.038,
+                        worldZ * 0.038,
+                        74033L
+                );
+
+                boolean massiveRegion = cavernRegion > 0.27;
+
                 for (int y = bottomY; y <= topY; y++) {
 
                     Material current = chunkData.getType(
@@ -163,17 +218,56 @@ public final class CaveGenerator {
                             cavernNoise > cavernThreshold
                             && y < seaLevel + 15;
 
-                    if (!normalCave
-                            && !windingTunnel
-                            && !largeCavern) {
+                    /*
+                     * Massive cavern vertical envelope.
+                     */
+                    double verticalDistance = Math.abs(
+                            y - chamberCenterY
+                    );
+
+                    double irregularRadius = chamberHeight
+                            + chamberShape * 9.0;
+
+                    boolean insideMassiveCavern =
+                            massiveRegion
+                            && verticalDistance < irregularRadius
+                            && chamberShape > -0.30;
+
+                    /*
+                     * Leave occasional natural stone pillars.
+                     * They are limited to the interior of large chambers.
+                     */
+                    boolean naturalPillar =
+                            insideMassiveCavern
+                            && pillarNoise > 0.67
+                            && verticalDistance < chamberHeight * 0.80;
+
+                    if (naturalPillar
+                            && !normalCave
+                            && !windingTunnel) {
                         continue;
                     }
 
+                    boolean giantCavern =
+                            insideMassiveCavern
+                            && !naturalPillar;
+
+                    if (!normalCave
+                            && !windingTunnel
+                            && !largeCavern
+                            && !giantCavern) {
+                        continue;
+                    }
+
+                    /*
+                     * Underground water pockets.
+                     * Water is restricted to large open caverns.
+                     */
                     boolean undergroundLake =
                             waterPocket > 0.68
                             && y <= waterLevel
                             && y > minimumCaveY + 4
-                            && largeCavern;
+                            && (largeCavern || giantCavern);
 
                     if (undergroundLake) {
                         chunkData.setBlock(
