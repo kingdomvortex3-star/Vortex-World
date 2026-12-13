@@ -42,3 +42,12 @@ generation:
   bedrock: true
   vanilla-decorations: true
   vanilla-structures: true
+
+caves:
+  enabled: true
+  minimum-y: -48
+  surface-buffer: 8
+  scale: 0.035
+  threshold: 0.43
+  tunnel-threshold: 0.94
+  cavern-threshold: 0.68
