@@ -2,7 +2,7 @@
 settings:
   prefix: "ᴠᴏʀᴛᴇxᴡᴏʀʟᴅ"
   default-generator: "vortex"
-  
+
 world:
   sea-level: 62
   base-height: 76
@@ -51,6 +51,5 @@ caves:
   threshold: 0.43
   tunnel-threshold: 0.94
   cavern-threshold: 0.68
-
   decorations: true
   decoration-attempts: 100
