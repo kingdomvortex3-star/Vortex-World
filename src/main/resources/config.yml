@@ -1,4 +1,3 @@
-
 settings:
   prefix: "ᴠᴏʀᴛᴇxᴡᴏʀʟᴅ"
   default-generator: "vortex"
@@ -8,6 +7,7 @@ world:
   base-height: 76
   max-terrain-height: 145
   min-terrain-height: 48
+  default-seed: 0
 
 terrain:
   continental-scale: 0.004
@@ -24,6 +24,19 @@ rivers:
   water-level-offset: 0
   generate-waterfalls: true
   waterfall-min-height: 4
+
+ocean-features:
+  enabled: true
+  coral-attempts: 9
+  vegetation-attempts: 14
+
+sky-islands:
+  enabled: true
+  spacing: 520
+  minimum-y: 125
+  maximum-y: 205
+  minimum-radius: 22
+  maximum-radius: 42
 
 structures:
   enabled: true
@@ -42,8 +55,8 @@ nature:
 
 generation:
   bedrock: true
-  vanilla-decorations: true
-  vanilla-structures: true
+  vanilla-decorations: false
+  vanilla-structures: false
 
 caves:
   enabled: true
@@ -102,7 +115,6 @@ caves:
     spacing: 32
     minimum-depth: 30
     maximum-depth: 65
-
 
 villages:
   enabled: true
