@@ -7,6 +7,7 @@ import id.vortexworld.terrain.TerrainEngine;
 import org.bukkit.Material;
 import org.bukkit.generator.ChunkGenerator.ChunkData;
 
+import java.util.Locale;
 import java.util.Random;
 
 public final class VillageGenerator {
@@ -29,7 +30,7 @@ public final class VillageGenerator {
         this.seed = seed;
         this.terrain = terrain;
         this.biomes = biomes;
-        this.spacing = Math.max(160, spacing);
+        this.spacing = Math.max(128, spacing);
         this.chance = Math.max(0.0, Math.min(1.0, chance));
         this.seaLevel = seaLevel;
     }
@@ -41,21 +42,58 @@ public final class VillageGenerator {
             int maxY,
             ChunkData data
     ) {
-        int minX = chunkX * 16;
-        int minZ = chunkZ * 16;
+        int minBlockX = chunkX << 4;
+        int minBlockZ = chunkZ << 4;
 
-        int firstCellX = Math.floorDiv(minX - 48, spacing);
-        int lastCellX = Math.floorDiv(minX + 63, spacing);
-        int firstCellZ = Math.floorDiv(minZ - 48, spacing);
-        int lastCellZ = Math.floorDiv(minZ + 63, spacing);
+        int firstCellX = Math.floorDiv(minBlockX - spacing, spacing);
+        int lastCellX = Math.floorDiv(minBlockX + 15 + spacing, spacing);
+        int firstCellZ = Math.floorDiv(minBlockZ - spacing, spacing);
+        int lastCellZ = Math.floorDiv(minBlockZ + 15 + spacing, spacing);
 
         for (int cellX = firstCellX; cellX <= lastCellX; cellX++) {
             for (int cellZ = firstCellZ; cellZ <= lastCellZ; cellZ++) {
-                generateVillage(
-                        cellX,
-                        cellZ,
-                        chunkX,
-                        chunkZ,
+                long villageSeed = mix(seed
+                        ^ ((long) cellX * 341873128712L)
+                        ^ ((long) cellZ * 132897987541L));
+
+                Random random = new Random(villageSeed);
+
+                if (random.nextDouble() > chance) {
+                    continue;
+                }
+
+                int centerX = cellX * spacing + spacing / 2
+                        + random.nextInt(Math.max(1, spacing / 3))
+                        - spacing / 6;
+
+                int centerZ = cellZ * spacing + spacing / 2
+                        + random.nextInt(Math.max(1, spacing / 3))
+                        - spacing / 6;
+
+                int centerY = terrain.getHeight(centerX, centerZ);
+
+                if (centerY < seaLevel + 2 || centerY > maxY - 20) {
+                    continue;
+                }
+
+                String profile = biomes.getProfileName(
+                        centerX, centerZ
+                );
+
+                if (!supportsVillage(profile)) {
+                    continue;
+                }
+
+                VillageStyle style = VillageStyle.from(profile);
+
+                buildVillage(
+                        centerX,
+                        centerY,
+                        centerZ,
+                        style,
+                        villageSeed,
+                        minBlockX,
+                        minBlockZ,
                         minY,
                         maxY,
                         data
@@ -64,787 +102,672 @@ public final class VillageGenerator {
         }
     }
 
-    private void generateVillage(
-            int cellX,
-            int cellZ,
-            int chunkX,
-            int chunkZ,
+    private void buildVillage(
+            int cx,
+            int cy,
+            int cz,
+            VillageStyle style,
+            long villageSeed,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
             ChunkData data
     ) {
-        Random random = new Random(
-                seed
-                        ^ ((long) cellX * 341873128712L)
-                        ^ ((long) cellZ * 132897987541L)
-                        ^ 0x6A09E667F3BCC909L
-        );
+        Random random = new Random(villageSeed ^ 0x5DEECE66DL);
 
-        if (random.nextDouble() > chance) return;
+        int roadLength = 27;
 
-        int centerX = cellX * spacing + spacing / 2
-                + random.nextInt(41) - 20;
-        int centerZ = cellZ * spacing + spacing / 2
-                + random.nextInt(41) - 20;
+        for (int offset = -roadLength; offset <= roadLength; offset++) {
+            road(cx + offset, cz, chunkMinX, chunkMinZ,
+                    minY, maxY, data, style);
+            road(cx, cz + offset, chunkMinX, chunkMinZ,
+                    minY, maxY, data, style);
+        }
 
-        String profile = biomes.getProfileName(centerX, centerZ);
-        VillageStyle style = getStyle(profile);
+        buildSquare(cx, cz, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
 
-        if (style == null) return;
+        buildTownHall(cx, cz, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
 
-        int centerY = terrain.getHeight(centerX, centerZ);
+        buildHouse(cx - 13, cz - 10, 7, 7, chunkMinX,
+                chunkMinZ, minY, maxY, data, style, random, 0);
 
-        if (centerY < seaLevel + 2 || centerY > maxY - 18) return;
+        buildHouse(cx + 13, cz - 10, 7, 7, chunkMinX,
+                chunkMinZ, minY, maxY, data, style, random, 1);
 
-        if (!validTerrain(centerX, centerZ, centerY)) return;
+        buildHouse(cx - 13, cz + 10, 7, 7, chunkMinX,
+                chunkMinZ, minY, maxY, data, style, random, 2);
 
-        buildRoadNetwork(
-                centerX,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style
-        );
+        buildHouse(cx + 13, cz + 10, 7, 7, chunkMinX,
+                chunkMinZ, minY, maxY, data, style, random, 3);
 
-        buildTownSquare(
-                centerX,
-                centerY,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style
-        );
+        buildMarket(cx - 2, cz - 19, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
 
-        buildHouses(
-                centerX,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style,
-                random
-        );
+        buildWorkshop(cx + 19, cz, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
 
-        buildPublicBuildings(
-                centerX,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style
-        );
+        buildLibrary(cx - 19, cz, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
 
-        buildDecorations(
-                centerX,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style
-        );
+        buildFarm(cx, cz + 20, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
+
+        buildTavern(cx + 19, cz + 17, chunkMinX,
+                chunkMinZ, minY, maxY, data, style);
+
+        buildWatchTower(cx - 23, cz - 22, chunkMinX,
+                chunkMinZ, minY, maxY, data, style);
+
+        buildWatchTower(cx + 23, cz + 22, chunkMinX,
+                chunkMinZ, minY, maxY, data, style);
+
+        buildGarden(cx, cz - 25, chunkMinX, chunkMinZ,
+                minY, maxY, data, style);
     }
 
-    private boolean validTerrain(int x, int z, int centerY) {
-        int[][] samples = {
-                {-32, -32}, {-32, 0}, {-32, 32},
-                {0, -32}, {0, 32},
-                {32, -32}, {32, 0}, {32, 32}
+    private void road(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style
+    ) {
+        int ground = terrain.getHeight(x, z);
+
+        if (ground < minY + 2 || ground >= maxY - 2) {
+            return;
+        }
+
+        Material path = style.path;
+        set(x, ground, z, path, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+
+        if (Math.abs(x) % 5 == 0 && Math.abs(z) % 5 == 0) {
+            set(x, ground + 1, z, Material.AIR,
+                    chunkMinX, chunkMinZ, minY, maxY, data);
+        }
+    }
+
+    private void buildSquare(
+            int cx,
+            int cz,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style
+    ) {
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                int wx = cx + x;
+                int wz = cz + z;
+                int ground = terrain.getHeight(wx, wz);
+
+                set(wx, ground, wz, style.square,
+                        chunkMinX, chunkMinZ, minY, maxY, data);
+            }
+        }
+
+        buildLamp(cx - 4, cz - 4, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+        buildLamp(cx + 4, cz - 4, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+        buildLamp(cx - 4, cz + 4, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+        buildLamp(cx + 4, cz + 4, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+    }
+
+    private void buildTownHall(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style
+    ) {
+        buildBuilding(x, z, 11, 9, 6,
+                chunkMinX, chunkMinZ, minY, maxY,
+                data, style, Material.LECTERN);
+    }
+
+    private void buildHouse(
+            int x,
+            int z,
+            int width,
+            int depth,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style,
+            Random random,
+            int variant
+    ) {
+        Material workstation = switch (variant) {
+            case 0 -> Material.COMPOSTER;
+            case 1 -> Material.BARREL;
+            case 2 -> Material.CARTOGRAPHY_TABLE;
+            default -> Material.FLETCHING_TABLE;
         };
 
-        int lowest = centerY;
-        int highest = centerY;
+        buildBuilding(x, z, width, depth, 4,
+                chunkMinX, chunkMinZ, minY, maxY,
+                data, style, workstation);
 
-        for (int[] sample : samples) {
-            int height = terrain.getHeight(
-                    x + sample[0],
-                    z + sample[1]
-            );
-
-            lowest = Math.min(lowest, height);
-            highest = Math.max(highest, height);
+        if (variant == 0) {
+            buildFarmPlot(x + 5, z, chunkMinX, chunkMinZ,
+                    minY, maxY, data, style);
         }
-
-        return highest - lowest <= 13;
     }
 
-    private void buildRoadNetwork(
-            int centerX,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
+    private void buildMarket(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
             ChunkData data,
             VillageStyle style
     ) {
-        for (int distance = -42; distance <= 42; distance++) {
-            for (int width = -2; width <= 2; width++) {
-                placeRoad(
-                        centerX + distance,
-                        centerZ + width,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style
-                );
+        int ground = terrain.getHeight(x, z);
 
-                placeRoad(
-                        centerX + width,
-                        centerZ + distance,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style
-                );
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                set(x + dx, ground, z + dz, style.floor,
+                        chunkMinX, chunkMinZ, minY, maxY, data);
             }
         }
 
-        for (int distance = -28; distance <= 28; distance++) {
-            if (Math.abs(distance) < 10) continue;
+        for (int dx : new int[]{-4, 0, 4}) {
+            for (int dz : new int[]{-2, 2}) {
+                for (int y = 1; y <= 3; y++) {
+                    set(x + dx, ground + y, z + dz,
+                            style.log, chunkMinX, chunkMinZ,
+                            minY, maxY, data);
+                }
+            }
 
-            for (int width = -1; width <= 1; width++) {
-                placeRoad(
-                        centerX + distance,
-                        centerZ + 18 + width,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style
-                );
-
-                placeRoad(
-                        centerX + distance,
-                        centerZ - 18 + width,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style
-                );
+            for (int dx2 = -1; dx2 <= 1; dx2++) {
+                for (int dz2 = -1; dz2 <= 1; dz2++) {
+                    set(x + dx + dx2, ground + 4, z + dz2,
+                            style.roof, chunkMinX, chunkMinZ,
+                            minY, maxY, data);
+                }
             }
         }
+
+        set(x - 2, ground + 1, z, Material.BARREL,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+        set(x + 2, ground + 1, z, Material.BARREL,
+                chunkMinX, chunkMinZ, minY, maxY, data);
     }
 
-    private void placeRoad(
-            int worldX,
-            int worldZ,
-            int chunkX,
-            int chunkZ,
+    private void buildWorkshop(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
             ChunkData data,
             VillageStyle style
     ) {
-        int ground = terrain.getHeight(worldX, worldZ);
-        if (ground < minY || ground >= maxY) return;
+        buildBuilding(x, z, 9, 7, 5,
+                chunkMinX, chunkMinZ, minY, maxY,
+                data, style, Material.SMITHING_TABLE);
 
-        int x = worldX - chunkX * 16;
-        int z = worldZ - chunkZ * 16;
-
-        if (!inside(x, z)) return;
-
-        data.setBlock(x, ground, z, style.road);
+        int ground = terrain.getHeight(x, z);
+        set(x + 2, ground + 1, z, Material.BLAST_FURNACE,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+        set(x - 2, ground + 1, z, Material.ANVIL,
+                chunkMinX, chunkMinZ, minY, maxY, data);
     }
 
-    private void buildTownSquare(
-            int centerX,
-            int centerY,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
+    private void buildLibrary(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style
+    ) {
+        buildBuilding(x, z, 9, 7, 5,
+                chunkMinX, chunkMinZ, minY, maxY,
+                data, style, Material.LECTERN);
+    }
+
+    private void buildFarm(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
             ChunkData data,
             VillageStyle style
     ) {
         for (int dx = -7; dx <= 7; dx++) {
-            for (int dz = -7; dz <= 7; dz++) {
-                if (Math.abs(dx) + Math.abs(dz) > 11) continue;
+            for (int dz = -5; dz <= 5; dz++) {
+                int wx = x + dx;
+                int wz = z + dz;
+                int ground = terrain.getHeight(wx, wz);
 
-                putGround(
-                        centerX + dx,
-                        centerZ + dz,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style.floor
-                );
-            }
-        }
+                if (Math.abs(dx) == 7 || Math.abs(dz) == 5) {
+                    set(wx, ground + 1, wz, style.fence,
+                            chunkMinX, chunkMinZ, minY, maxY, data);
+                    continue;
+                }
 
-        put(
-                centerX,
-                centerY + 1,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                Material.BELL
-        );
-
-        put(
-                centerX,
-                centerY + 2,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                Material.OAK_FENCE
-        );
-
-        put(
-                centerX + 1,
-                centerY + 1,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                Material.LANTERN
-        );
-    }
-
-    private void buildHouses(
-            int centerX,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
-            int minY,
-            int maxY,
-            ChunkData data,
-            VillageStyle style,
-            Random random
-    ) {
-        int[][] positions = {
-                {-24, -24}, {0, -30}, {24, -24},
-                {-30, 0}, {30, 0},
-                {-24, 24}, {0, 30}, {24, 24},
-                {-42, -12}, {42, 12}
-        };
-
-        int count = 7 + random.nextInt(4);
-
-        for (int i = 0; i < count; i++) {
-            int x = centerX + positions[i][0];
-            int z = centerZ + positions[i][1];
-
-            buildHouse(
-                    x,
-                    z,
-                    chunkX,
-                    chunkZ,
-                    minY,
-                    maxY,
-                    data,
-                    style,
-                    random.nextInt(3)
-            );
-        }
-    }
-
-    private void buildHouse(
-            int centerX,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
-            int minY,
-            int maxY,
-            ChunkData data,
-            VillageStyle style,
-            int variation
-    ) {
-        int ground = terrain.getHeight(centerX, centerZ);
-        if (ground < minY + 3 || ground > maxY - 12) return;
-
-        int half = variation == 1 ? 5 : 4;
-        int wallHeight = variation == 2 ? 5 : 4;
-
-        for (int dx = -half; dx <= half; dx++) {
-            for (int dz = -half; dz <= half; dz++) {
-                int worldX = centerX + dx;
-                int worldZ = centerZ + dz;
-                int floorY = terrain.getHeight(worldX, worldZ);
-
-                if (Math.abs(floorY - ground) > 3) continue;
-
-                put(
-                        worldX,
-                        floorY,
-                        worldZ,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style.floor
-                );
-
-                boolean wall = Math.abs(dx) == half || Math.abs(dz) == half;
-
-                if (!wall) continue;
-
-                for (int dy = 1; dy <= wallHeight; dy++) {
-                    boolean doorway = dz == half && dx == 0 && dy <= 2;
-
-                    boolean window = dy == 2
-                            && ((Math.abs(dx) == half && dz == 0)
-                            || (Math.abs(dz) == half && Math.abs(dx) == half - 1));
-
-                    if (doorway || window) continue;
-
-                    put(
-                            worldX,
-                            floorY + dy,
-                            worldZ,
-                            chunkX,
-                            chunkZ,
-                            minY,
-                            maxY,
-                            data,
-                            style.wall
-                    );
+                if (dx % 3 == 0) {
+                    set(wx, ground, wz, Material.WATER,
+                            chunkMinX, chunkMinZ, minY, maxY, data);
+                } else {
+                    set(wx, ground, wz, Material.FARMLAND,
+                            chunkMinX, chunkMinZ, minY, maxY, data);
+                    set(wx, ground + 1, wz,
+                            (dx + dz) % 2 == 0
+                                    ? Material.WHEAT
+                                    : Material.CARROTS,
+                            chunkMinX, chunkMinZ, minY, maxY, data);
                 }
             }
         }
 
-        for (int dx = -half - 1; dx <= half + 1; dx++) {
-            for (int dz = -half - 1; dz <= half + 1; dz++) {
-                if (Math.abs(dx) <= half - 1
-                        && Math.abs(dz) <= half - 1) continue;
-
-                int roofY = terrain.getHeight(
-                        centerX + dx,
-                        centerZ + dz
-                ) + wallHeight + 1;
-
-                put(
-                        centerX + dx,
-                        roofY,
-                        centerZ + dz,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style.roof
-                );
-            }
-        }
-
-        put(
-                centerX,
-                ground + 1,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style.workstation
-        );
-
-        put(
-                centerX + 1,
-                ground + 2,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                Material.LANTERN
-        );
+        int ground = terrain.getHeight(x, z);
+        set(x + 9, ground + 1, z, Material.COMPOSTER,
+                chunkMinX, chunkMinZ, minY, maxY, data);
     }
 
-    private void buildPublicBuildings(
-            int centerX,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
+    private void buildTavern(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
             ChunkData data,
             VillageStyle style
     ) {
-        buildLargeBuilding(
-                centerX - 12,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style,
-                7,
-                6
-        );
-
-        buildLargeBuilding(
-                centerX + 12,
-                centerZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style,
-                6,
-                5
-        );
-
-        buildLargeBuilding(
-                centerX,
-                centerZ + 12,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
-                style,
-                5,
-                5
-        );
+        buildBuilding(x, z, 9, 9, 5,
+                chunkMinX, chunkMinZ, minY, maxY,
+                data, style, Material.BARREL);
     }
 
-    private void buildLargeBuilding(
-            int centerX,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
-            int minY,
-            int maxY,
-            ChunkData data,
-            VillageStyle style,
-            int radius,
-            int height
-    ) {
-        int ground = terrain.getHeight(centerX, centerZ);
-        if (ground < minY + 2 || ground > maxY - height - 3) return;
-
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                int worldX = centerX + dx;
-                int worldZ = centerZ + dz;
-                int floor = terrain.getHeight(worldX, worldZ);
-
-                if (Math.abs(floor - ground) > 3) continue;
-
-                put(
-                        worldX,
-                        floor,
-                        worldZ,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style.floor
-                );
-
-                if (Math.abs(dx) != radius && Math.abs(dz) != radius) continue;
-
-                for (int dy = 1; dy <= height; dy++) {
-                    put(
-                            worldX,
-                            floor + dy,
-                            worldZ,
-                            chunkX,
-                            chunkZ,
-                            minY,
-                            maxY,
-                            data,
-                            style.wall
-                    );
-                }
-            }
-        }
-
-        for (int dx = -radius - 1; dx <= radius + 1; dx++) {
-            for (int dz = -radius - 1; dz <= radius + 1; dz++) {
-                if (Math.abs(dx) <= radius - 1
-                        && Math.abs(dz) <= radius - 1) continue;
-
-                put(
-                        centerX + dx,
-                        ground + height + 1,
-                        centerZ + dz,
-                        chunkX,
-                        chunkZ,
-                        minY,
-                        maxY,
-                        data,
-                        style.roof
-                );
-            }
-        }
-    }
-
-    private void buildDecorations(
-            int centerX,
-            int centerZ,
-            int chunkX,
-            int chunkZ,
+    private void buildWatchTower(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
             ChunkData data,
             VillageStyle style
     ) {
-        int[][] positions = {
-                {-10, -10}, {10, -10},
-                {-10, 10}, {10, 10},
-                {-36, 0}, {36, 0}
-        };
+        int ground = terrain.getHeight(x, z);
 
-        for (int[] position : positions) {
-            int x = centerX + position[0];
-            int z = centerZ + position[1];
-            int y = terrain.getHeight(x, z);
-
-            put(
-                    x,
-                    y + 1,
-                    z,
-                    chunkX,
-                    chunkZ,
-                    minY,
-                    maxY,
-                    data,
-                    Material.LANTERN
-            );
-
-            put(
-                    x,
-                    y,
-                    z,
-                    chunkX,
-                    chunkZ,
-                    minY,
-                    maxY,
-                    data,
-                    style.floor
-            );
+        for (int y = 1; y <= 9; y++) {
+            for (int dx : new int[]{-2, 2}) {
+                for (int dz : new int[]{-2, 2}) {
+                    set(x + dx, ground + y, z + dz,
+                            style.log, chunkMinX, chunkMinZ,
+                            minY, maxY, data);
+                }
+            }
         }
+
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                if (Math.abs(dx) == 3 || Math.abs(dz) == 3) {
+                    set(x + dx, ground + 9, z + dz,
+                            style.roof, chunkMinX, chunkMinZ,
+                            minY, maxY, data);
+                }
+            }
+        }
+
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                set(x + dx, ground + 10, z + dz,
+                        style.roof, chunkMinX, chunkMinZ,
+                        minY, maxY, data);
+            }
+        }
+
+        set(x, ground + 5, z, Material.LADDER,
+                chunkMinX, chunkMinZ, minY, maxY, data);
     }
 
-    private void putGround(
+    private void buildGarden(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style
+    ) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                if (Math.abs(dx) == 4 || Math.abs(dz) == 3) {
+                    int ground = terrain.getHeight(x + dx, z + dz);
+                    set(x + dx, ground + 1, z + dz,
+                            style.leaves, chunkMinX, chunkMinZ,
+                            minY, maxY, data);
+                }
+            }
+        }
+
+        buildLamp(x, z, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+    }
+
+    private void buildFarmPlot(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style
+    ) {
+        int ground = terrain.getHeight(x, z);
+        set(x, ground, z, Material.FARMLAND,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+        set(x, ground + 1, z, Material.WHEAT,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+        set(x + 1, ground, z, Material.WATER,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+    }
+
+    private void buildBuilding(
+            int x,
+            int z,
+            int width,
+            int depth,
+            int wallHeight,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data,
+            VillageStyle style,
+            Material workstation
+    ) {
+        int halfW = width / 2;
+        int halfD = depth / 2;
+        int ground = terrain.getHeight(x, z);
+
+        for (int dx = -halfW; dx <= halfW; dx++) {
+            for (int dz = -halfD; dz <= halfD; dz++) {
+                set(x + dx, ground, z + dz, style.floor,
+                        chunkMinX, chunkMinZ, minY, maxY, data);
+
+                for (int y = 1; y <= wallHeight; y++) {
+                    boolean wall = Math.abs(dx) == halfW
+                            || Math.abs(dz) == halfD;
+
+                    if (wall) {
+                        Material material = style.wall;
+
+                        if (y == 2 && (dx == 0 || dz == 0)
+                                && !(dx == 0 && dz == 0)) {
+                            material = style.window;
+                        }
+
+                        if (dx == 0 && dz == halfD && y <= 2) {
+                            material = Material.AIR;
+                        }
+
+                        set(x + dx, ground + y, z + dz,
+                                material, chunkMinX, chunkMinZ,
+                                minY, maxY, data);
+                    } else {
+                        set(x + dx, ground + y, z + dz,
+                                Material.AIR, chunkMinX, chunkMinZ,
+                                minY, maxY, data);
+                    }
+                }
+            }
+        }
+
+        for (int layer = 0; layer < 3; layer++) {
+            int roofW = halfW + 1 - layer;
+            int roofD = halfD + 1 - layer;
+            int roofY = ground + wallHeight + 1 + layer;
+
+            if (roofW < 1 || roofD < 1) {
+                break;
+            }
+
+            for (int dx = -roofW; dx <= roofW; dx++) {
+                for (int dz = -roofD; dz <= roofD; dz++) {
+                    if (Math.abs(dx) == roofW
+                            || Math.abs(dz) == roofD) {
+                        set(x + dx, roofY, z + dz,
+                                style.roof, chunkMinX, chunkMinZ,
+                                minY, maxY, data);
+                    }
+                }
+            }
+        }
+
+        set(x, ground + 1, z, workstation,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+
+        set(x, ground + wallHeight + 1, z,
+                style.roof, chunkMinX, chunkMinZ,
+                minY, maxY, data);
+    }
+
+    private void buildLamp(
+            int x,
+            int z,
+            int chunkMinX,
+            int chunkMinZ,
+            int minY,
+            int maxY,
+            ChunkData data
+    ) {
+        int ground = terrain.getHeight(x, z);
+
+        for (int y = 1; y <= 3; y++) {
+            set(x, ground + y, z, Material.OAK_FENCE,
+                    chunkMinX, chunkMinZ, minY, maxY, data);
+        }
+
+        set(x, ground + 4, z, Material.LANTERN,
+                chunkMinX, chunkMinZ, minY, maxY, data);
+    }
+
+    private void set(
             int worldX,
+            int y,
             int worldZ,
-            int chunkX,
-            int chunkZ,
+            Material material,
+            int chunkMinX,
+            int chunkMinZ,
             int minY,
             int maxY,
-            ChunkData data,
-            Material material
+            ChunkData data
     ) {
-        int y = terrain.getHeight(worldX, worldZ);
+        if (worldX < chunkMinX || worldX >= chunkMinX + 16
+                || worldZ < chunkMinZ || worldZ >= chunkMinZ + 16
+                || y < minY || y >= maxY) {
+            return;
+        }
 
-        put(
-                worldX,
+        data.setBlock(
+                worldX - chunkMinX,
                 y,
-                worldZ,
-                chunkX,
-                chunkZ,
-                minY,
-                maxY,
-                data,
+                worldZ - chunkMinZ,
                 material
         );
     }
 
-    private void put(
-            int worldX,
-            int y,
-            int worldZ,
-            int chunkX,
-            int chunkZ,
-            int minY,
-            int maxY,
-            ChunkData data,
-            Material material
-    ) {
-        int localX = worldX - chunkX * 16;
-        int localZ = worldZ - chunkZ * 16;
+    private boolean supportsVillage(String profile) {
+        if (profile == null || profile.isBlank()) {
+            return true;
+        }
 
-        if (!inside(localX, localZ)
-                || y < minY
-                || y >= maxY) return;
+        String name = profile.toLowerCase(Locale.ROOT);
 
-        data.setBlock(localX, y, localZ, material);
+        return !name.contains("ocean")
+                && !name.contains("deep_ocean")
+                && !name.contains("river")
+                && !name.contains("lake")
+                && !name.contains("cave")
+                && !name.contains("underground")
+                && !name.contains("deep_dark")
+                && !name.contains("void")
+                && !name.contains("sky");
     }
 
-    private boolean inside(int x, int z) {
-        return x >= 0 && x < 16 && z >= 0 && z < 16;
-    }
-
-    private VillageStyle getStyle(String profile) {
-        if (profile == null) return null;
-
-        String name = profile.toLowerCase();
-
-        if (name.contains("ocean")
-                || name.contains("cave")
-                || name.contains("deep_dark")
-                || name.contains("frozen_peaks")
-                || name.contains("jagged_mountains")) {
-            return null;
-        }
-
-        if (name.contains("desert")
-                || name.contains("badlands")) {
-            return VillageStyle.DESERT;
-        }
-
-        if (name.contains("snow")
-                || name.contains("ice")
-                || name.contains("frozen")
-                || name.contains("cold")
-                || name.contains("tundra")) {
-            return VillageStyle.SNOW;
-        }
-
-        if (name.contains("jungle")
-                || name.contains("bamboo")
-                || name.contains("tropical")) {
-            return VillageStyle.JUNGLE;
-        }
-
-        if (name.contains("swamp")
-                || name.contains("mangrove")) {
-            return VillageStyle.SWAMP;
-        }
-
-        if (name.contains("savanna")) {
-            return VillageStyle.SAVANNA;
-        }
-
-        if (name.contains("mountain")
-                || name.contains("alpine")
-                || name.contains("highland")
-                || name.contains("grove")) {
-            return VillageStyle.MOUNTAIN;
-        }
-
-        if (name.contains("mushroom")) {
-            return VillageStyle.MUSHROOM;
-        }
-
-        if (name.contains("coast")
-                || name.contains("beach")) {
-            return VillageStyle.COAST;
-        }
-
-        return VillageStyle.FOREST;
+    private static long mix(long value) {
+        value ^= value >>> 30;
+        value *= 0xbf58476d1ce4e5b9L;
+        value ^= value >>> 27;
+        value *= 0x94d049bb133111ebL;
+        value ^= value >>> 31;
+        return value;
     }
 
     private enum VillageStyle {
+        PLAINS(
+                Material.OAK_PLANKS, Material.OAK_LOG,
+                Material.OAK_STAIRS, Material.OAK_FENCE,
+                Material.OAK_LEAVES, Material.COBBLESTONE,
+                Material.DIRT_PATH, Material.STONE_BRICKS,
+                Material.GLASS_PANE
+        ),
         FOREST(
-                Material.OAK_PLANKS,
-                Material.OAK_LOG,
-                Material.OAK_STAIRS,
-                Material.COBBLESTONE,
-                Material.COMPOSTER
+                Material.SPRUCE_PLANKS, Material.SPRUCE_LOG,
+                Material.SPRUCE_STAIRS, Material.SPRUCE_FENCE,
+                Material.SPRUCE_LEAVES, Material.MOSS_BLOCK,
+                Material.DIRT_PATH, Material.MOSSY_COBBLESTONE,
+                Material.GLASS_PANE
+        ),
+        TAIGA(
+                Material.SPRUCE_PLANKS, Material.SPRUCE_LOG,
+                Material.SPRUCE_STAIRS, Material.SPRUCE_FENCE,
+                Material.SPRUCE_LEAVES, Material.COBBLESTONE,
+                Material.DIRT_PATH, Material.STONE_BRICKS,
+                Material.GLASS_PANE
         ),
         DESERT(
-                Material.SANDSTONE,
-                Material.CUT_SANDSTONE,
-                Material.SANDSTONE_STAIRS,
-                Material.SMOOTH_SANDSTONE,
-                Material.BARREL
-        ),
-        SNOW(
-                Material.SPRUCE_PLANKS,
-                Material.SPRUCE_LOG,
-                Material.SPRUCE_STAIRS,
-                Material.STONE_BRICKS,
-                Material.BLAST_FURNACE
-        ),
-        JUNGLE(
-                Material.BAMBOO_PLANKS,
-                Material.BAMBOO_BLOCK,
-                Material.BAMBOO_STAIRS,
-                Material.MOSSY_COBBLESTONE,
-                Material.FLETCHING_TABLE
-        ),
-        SWAMP(
-                Material.MANGROVE_PLANKS,
-                Material.MANGROVE_LOG,
-                Material.MANGROVE_STAIRS,
-                Material.MUD_BRICKS,
-                Material.BARREL
+                Material.SMOOTH_SANDSTONE, Material.SANDSTONE,
+                Material.SANDSTONE_STAIRS, Material.SANDSTONE_WALL,
+                Material.DEAD_BUSH, Material.SANDSTONE,
+                Material.SAND, Material.CUT_SANDSTONE,
+                Material.GLASS_PANE
         ),
         SAVANNA(
-                Material.ACACIA_PLANKS,
-                Material.ACACIA_LOG,
-                Material.ACACIA_STAIRS,
-                Material.TERRACOTTA,
-                Material.SMOKER
+                Material.ACACIA_PLANKS, Material.ACACIA_LOG,
+                Material.ACACIA_STAIRS, Material.ACACIA_FENCE,
+                Material.ACACIA_LEAVES, Material.COARSE_DIRT,
+                Material.COARSE_DIRT, Material.TERRACOTTA,
+                Material.GLASS_PANE
         ),
-        MOUNTAIN(
-                Material.SPRUCE_PLANKS,
-                Material.STONE_BRICKS,
-                Material.STONE_BRICK_STAIRS,
-                Material.COBBLED_DEEPSLATE,
-                Material.SMITHING_TABLE
+        JUNGLE(
+                Material.JUNGLE_PLANKS, Material.JUNGLE_LOG,
+                Material.JUNGLE_STAIRS, Material.JUNGLE_FENCE,
+                Material.JUNGLE_LEAVES, Material.MOSS_BLOCK,
+                Material.MUD, Material.MOSSY_COBBLESTONE,
+                Material.GLASS_PANE
+        ),
+        SNOW(
+                Material.SPRUCE_PLANKS, Material.SPRUCE_LOG,
+                Material.SPRUCE_STAIRS, Material.SPRUCE_FENCE,
+                Material.SNOW_BLOCK, Material.PACKED_ICE,
+                Material.SNOW_BLOCK, Material.STONE_BRICKS,
+                Material.GLASS_PANE
         ),
         MUSHROOM(
-                Material.MUSHROOM_STEM,
-                Material.MUSHROOM_STEM,
-                Material.DARK_OAK_STAIRS,
-                Material.MYCELIUM,
-                Material.BARREL
+                Material.MUSHROOM_STEM, Material.MUSHROOM_STEM,
+                Material.MUSHROOM_STEM, Material.MUSHROOM_STEM,
+                Material.MUSHROOM_STEM, Material.MYCELIUM,
+                Material.MYCELIUM, Material.MUSHROOM_STEM,
+                Material.GLASS_PANE
         ),
-        COAST(
-                Material.STRIPPED_OAK_LOG,
-                Material.OAK_PLANKS,
-                Material.OAK_STAIRS,
-                Material.COBBLESTONE,
-                Material.BARREL
+        BADLANDS(
+                Material.RED_SANDSTONE, Material.STRIPPED_ACACIA_LOG,
+                Material.RED_SANDSTONE_STAIRS, Material.RED_SANDSTONE_WALL,
+                Material.DEAD_BUSH, Material.TERRACOTTA,
+                Material.RED_SAND, Material.CUT_RED_SANDSTONE,
+                Material.GLASS_PANE
         );
 
-        final Material floor;
         final Material wall;
+        final Material log;
         final Material roof;
-        final Material road;
-        final Material workstation;
+        final Material fence;
+        final Material leaves;
+        final Material floor;
+        final Material path;
+        final Material square;
+        final Material window;
 
         VillageStyle(
-                Material floor,
                 Material wall,
+                Material log,
                 Material roof,
-                Material road,
-                Material workstation
+                Material fence,
+                Material leaves,
+                Material floor,
+                Material path,
+                Material square,
+                Material window
         ) {
-            this.floor = floor;
             this.wall = wall;
+            this.log = log;
             this.roof = roof;
-            this.road = road;
-            this.workstation = workstation;
+            this.fence = fence;
+            this.leaves = leaves;
+            this.floor = floor;
+            this.path = path;
+            this.square = square;
+            this.window = window;
+        }
+
+        static VillageStyle from(String profile) {
+            String name = profile == null
+                    ? ""
+                    : profile.toLowerCase(Locale.ROOT);
+
+            if (name.contains("desert") || name.contains("badlands")) {
+                return name.contains("badlands") ? BADLANDS : DESERT;
+            }
+            if (name.contains("savanna")) return SAVANNA;
+            if (name.contains("jungle") || name.contains("bamboo")) {
+                return JUNGLE;
+            }
+            if (name.contains("mushroom")) return MUSHROOM;
+            if (name.contains("snow") || name.contains("ice")
+                    || name.contains("frozen") || name.contains("tundra")) {
+                return SNOW;
+            }
+            if (name.contains("taiga") || name.contains("pine")) {
+                return TAIGA;
+            }
+            if (name.contains("forest") || name.contains("wood")) {
+                return FOREST;
+            }
+            return PLAINS;
         }
     }
 }
