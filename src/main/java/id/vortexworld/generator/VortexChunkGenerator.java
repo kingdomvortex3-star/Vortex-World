@@ -1,4 +1,3 @@
-
 package id.vortexworld.generator;
 
 import id.vortexworld.biome.BiomeManager;
@@ -28,12 +27,13 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private final boolean generateBedrock;
     private final boolean decorations;
-    private final boolean vanillaStructures;
 
     public VortexChunkGenerator(
             long seed,
             org.bukkit.configuration.file.FileConfiguration config
     ) {
+        seaLevel = config.getInt("world.sea-level", 62);
+
         int riverDepth = config.getInt("rivers.depth", 4);
 
         terrain = new TerrainEngine(
@@ -50,14 +50,19 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 riverDepth
         );
 
-        biomeManager = new BiomeManager(seed);
+        biomeManager = new BiomeManager(
+                seed,
+                terrain,
+                seaLevel
+        );
 
         nature = new NatureGenerator(
                 terrain,
                 biomeManager,
                 config.getBoolean("nature.enabled", true),
                 config.getInt("nature.trees-per-chunk", 12),
-                config.getBoolean("nature.vegetation", true)
+                config.getBoolean("nature.vegetation", true),
+                seaLevel
         );
 
         river = new RiverGenerator(
@@ -75,8 +80,6 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 config
         );
 
-        seaLevel = config.getInt("world.sea-level", 62);
-
         generateBedrock = config.getBoolean(
                 "generation.bedrock",
                 true
@@ -84,11 +87,6 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         decorations = config.getBoolean(
                 "generation.vanilla-decorations",
-                true
-        );
-
-        vanillaStructures = config.getBoolean(
-                "generation.vanilla-structures",
                 true
         );
     }
@@ -172,16 +170,24 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                     }
                 }
 
+                // Mengisi area laut sampai sea level.
                 if (height < seaLevel) {
                     for (int y = height + 1;
                          y <= seaLevel && y < maxY;
                          y++) {
-                        data.setBlock(x, y, z, Material.WATER);
+
+                        data.setBlock(
+                                x,
+                                y,
+                                z,
+                                Material.WATER
+                        );
                     }
                 }
             }
         }
 
+        // Sungai.
         river.generate(
                 chunkX,
                 chunkZ,
@@ -190,6 +196,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 data
         );
 
+        // Pohon dan vegetasi.
         nature.generate(
                 worldInfo.getSeed(),
                 chunkX,
@@ -199,6 +206,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 data
         );
 
+        // Struktur custom VortexWorld.
         structures.generate(
                 chunkX,
                 chunkZ,
@@ -210,7 +218,20 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private Material getSurfaceMaterial(Biome biome) {
 
-        if (biome == Biome.DESERT || biome == Biome.BEACH) {
+        if (biome == Biome.OCEAN
+                || biome == Biome.COLD_OCEAN
+                || biome == Biome.LUKEWARM_OCEAN
+                || biome == Biome.WARM_OCEAN) {
+            return Material.SAND;
+        }
+
+        if (biome == Biome.DEEP_OCEAN
+                || biome == Biome.FROZEN_OCEAN) {
+            return Material.GRAVEL;
+        }
+
+        if (biome == Biome.DESERT
+                || biome == Biome.BEACH) {
             return Material.SAND;
         }
 
@@ -247,8 +268,18 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private Material getFillerMaterial(Biome biome) {
 
-        if (biome == Biome.DESERT || biome == Biome.BEACH) {
+        if (biome == Biome.OCEAN
+                || biome == Biome.COLD_OCEAN
+                || biome == Biome.LUKEWARM_OCEAN
+                || biome == Biome.WARM_OCEAN
+                || biome == Biome.DESERT
+                || biome == Biome.BEACH) {
             return Material.SANDSTONE;
+        }
+
+        if (biome == Biome.DEEP_OCEAN
+                || biome == Biome.FROZEN_OCEAN) {
+            return Material.STONE;
         }
 
         if (biome == Biome.BADLANDS
@@ -290,7 +321,12 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
 
-                data.setBlock(x, minY, z, Material.BEDROCK);
+                data.setBlock(
+                        x,
+                        minY,
+                        z,
+                        Material.BEDROCK
+                );
 
                 if (minY + 1 < data.getMaxHeight()) {
                     data.setBlock(
@@ -322,6 +358,8 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     @Override
     public boolean shouldGenerateStructures() {
-        return vanillaStructures;
+        // Vanilla structures dinonaktifkan.
+        // Struktur custom tetap dibuat oleh StructureGenerator.
+        return false;
     }
-}
+            }
