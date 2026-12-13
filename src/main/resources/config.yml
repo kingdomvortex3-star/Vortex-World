@@ -1,3 +1,4 @@
+
 settings:
   prefix: "ᴠᴏʀᴛᴇxᴡᴏʀʟᴅ"
   default-generator: "vortex"
@@ -40,13 +41,13 @@ sky-islands:
 
 structures:
   enabled: true
-  frequency: frequent
-  spacing: 64
-  spawn-chance: 0.72
+  frequency: moderate
+  spacing: 160
+  spawn-chance: 0.38
 
 dungeons:
   enabled: true
-  frequency: frequent
+  frequency: moderate
 
 nature:
   enabled: true
