@@ -45,7 +45,6 @@ generation:
 
 caves:
   enabled: true
-
   minimum-y: -48
   surface-buffer: 8
 
@@ -62,6 +61,15 @@ caves:
 
   decorations: true
   decoration-attempts: 100
+
+  underground-structures:
+    enabled: true
+    secret-rooms: true
+    ancient-ruins: true
+    boss-chambers: true
+    spacing: 18
+    minimum-depth: 24
+    maximum-depth: 55
 
   types:
     tunnels: true
