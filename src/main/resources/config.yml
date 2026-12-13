@@ -102,3 +102,9 @@ caves:
     spacing: 32
     minimum-depth: 30
     maximum-depth: 65
+
+
+villages:
+  enabled: true
+  spacing: 512
+  spawn-chance: 0.18
