@@ -4,6 +4,7 @@ package id.vortexworld.generator;
 import id.vortexworld.biome.BiomeManager;
 import id.vortexworld.cave.CaveGenerator;
 import id.vortexworld.cave.CaveDecorationGenerator;
+import id.vortexworld.cave.UndergroundStructureGenerator;
 import id.vortexworld.nature.NatureGenerator;
 import id.vortexworld.river.RiverGenerator;
 import id.vortexworld.structure.StructureGenerator;
@@ -26,6 +27,8 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     private final CaveGenerator caves;
     private final CaveDecorationGenerator caveDecorations;
+    private final UndergroundStructureGenerator undergroundStructures;
+
     private final NatureGenerator nature;
     private final RiverGenerator river;
     private final StructureGenerator structures;
@@ -35,6 +38,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final boolean generateBedrock;
     private final boolean cavesEnabled;
     private final boolean caveDecorationsEnabled;
+    private final boolean undergroundStructuresEnabled;
     private final boolean riversEnabled;
     private final boolean natureEnabled;
     private final boolean structuresEnabled;
@@ -89,6 +93,41 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 biomeManager,
                 cavesEnabled && caveDecorationsEnabled,
                 config.getInt("caves.decoration-attempts", 100)
+        );
+
+        undergroundStructuresEnabled = config.getBoolean(
+                "caves.underground-structures.enabled",
+                true
+        );
+
+        undergroundStructures = new UndergroundStructureGenerator(
+                seed,
+                terrain,
+                undergroundStructuresEnabled,
+                config.getBoolean(
+                        "caves.underground-structures.secret-rooms",
+                        true
+                ),
+                config.getBoolean(
+                        "caves.underground-structures.ancient-ruins",
+                        true
+                ),
+                config.getBoolean(
+                        "caves.underground-structures.boss-chambers",
+                        true
+                ),
+                config.getInt(
+                        "caves.underground-structures.spacing",
+                        18
+                ),
+                config.getInt(
+                        "caves.underground-structures.minimum-depth",
+                        24
+                ),
+                config.getInt(
+                        "caves.underground-structures.maximum-depth",
+                        55
+                )
         );
 
         natureEnabled = config.getBoolean(
@@ -289,6 +328,16 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         if (cavesEnabled && caveDecorationsEnabled) {
             caveDecorations.generate(
+                    chunkX,
+                    chunkZ,
+                    minY,
+                    maxY,
+                    data
+            );
+        }
+
+        if (cavesEnabled && undergroundStructuresEnabled) {
+            undergroundStructures.generate(
                     chunkX,
                     chunkZ,
                     minY,
