@@ -94,3 +94,9 @@ caves:
     mushrooms: true
     lava-pools: true
     water-pools: true
+
+  dungeons:
+    enabled: true
+    spacing: 32
+    minimum-depth: 30
+    maximum-depth: 65
