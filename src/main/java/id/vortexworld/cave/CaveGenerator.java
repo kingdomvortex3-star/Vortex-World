@@ -103,18 +103,8 @@ public final class CaveGenerator {
                     continue;
                 }
 
-                double waterPocket = noise2D(
-                        worldX * 0.018,
-                        worldZ * 0.018,
-                        9173L
-                );
-
-                double waterLevel = seaLevel - 22
-                        + waterPocket * 5.0;
-
                 /*
                  * Massive cavern region.
-                 * The horizontal field creates large underground regions.
                  */
                 double cavernRegion = noise2D(
                         worldX * 0.0065,
@@ -122,10 +112,6 @@ public final class CaveGenerator {
                         74021L
                 );
 
-                /*
-                 * Each region has its own chamber center and height.
-                 * This prevents all caverns from appearing at one level.
-                 */
                 double chamberCenterNoise = noise2D(
                         worldX * 0.011,
                         worldZ * 0.011,
@@ -145,20 +131,12 @@ public final class CaveGenerator {
                 double chamberHeight = 19.0
                         + (chamberRadiusNoise + 1.0) * 10.0;
 
-                /*
-                 * Irregular chamber boundaries.
-                 */
-                double chamberShape = noise3D(
+                double chamberShape = noise2D(
                         worldX * 0.014,
-                        0.0,
                         worldZ * 0.014,
                         74031L
                 );
 
-                /*
-                 * Natural stone pillars inside massive caverns.
-                 * These remain solid while surrounding stone is carved.
-                 */
                 double pillarNoise = noise2D(
                         worldX * 0.038,
                         worldZ * 0.038,
@@ -166,6 +144,94 @@ public final class CaveGenerator {
                 );
 
                 boolean massiveRegion = cavernRegion > 0.27;
+
+                /*
+                 * Underground river network.
+                 *
+                 * The same world-coordinate noise is used
+                 * in every chunk to keep the river continuous.
+                 */
+                double riverShape = Math.abs(
+                        noise2D(
+                                worldX * 0.009,
+                                worldZ * 0.009,
+                                85101L
+                        )
+                );
+
+                double riverWidthNoise = noise2D(
+                        worldX * 0.025,
+                        worldZ * 0.025,
+                        85103L
+                );
+
+                double riverWidth = 0.065
+                        + (riverWidthNoise + 1.0) * 0.018;
+
+                boolean undergroundRiver =
+                        riverShape < riverWidth;
+
+                double riverHeightNoise = noise2D(
+                        worldX * 0.008,
+                        worldZ * 0.008,
+                        85107L
+                );
+
+                int riverSurface = minimumCaveY
+                        + 55
+                        + (int) ((riverHeightNoise + 1.0) * 6.0);
+
+                riverSurface = Math.min(
+                        riverSurface,
+                        surfaceY - surfaceBuffer - 5
+                );
+
+                /*
+                 * Underground lake basins.
+                 */
+                double lakeShape = fbm2D(
+                        worldX * 0.012,
+                        worldZ * 0.012,
+                        3,
+                        2.0,
+                        0.5,
+                        85201L
+                );
+
+                double lakeHeightNoise = noise2D(
+                        worldX * 0.007,
+                        worldZ * 0.007,
+                        85207L
+                );
+
+                int lakeSurface = minimumCaveY
+                        + 48
+                        + (int) ((lakeHeightNoise + 1.0) * 8.0);
+
+                lakeSurface = Math.min(
+                        lakeSurface,
+                        surfaceY - surfaceBuffer - 5
+                );
+
+                boolean undergroundLakeRegion =
+                        lakeShape > 0.48;
+
+                /*
+                 * Natural underground water pockets.
+                 */
+                double waterPocket = noise2D(
+                        worldX * 0.018,
+                        worldZ * 0.018,
+                        9173L
+                );
+
+                double pocketSurface = seaLevel - 22
+                        + waterPocket * 5.0;
+
+                pocketSurface = Math.min(
+                        pocketSurface,
+                        surfaceY - surfaceBuffer - 5
+                );
 
                 for (int y = bottomY; y <= topY; y++) {
 
@@ -219,7 +285,7 @@ public final class CaveGenerator {
                             && y < seaLevel + 15;
 
                     /*
-                     * Massive cavern vertical envelope.
+                     * Massive cavern vertical shape.
                      */
                     double verticalDistance = Math.abs(
                             y - chamberCenterY
@@ -234,42 +300,87 @@ public final class CaveGenerator {
                             && chamberShape > -0.30;
 
                     /*
-                     * Leave occasional natural stone pillars.
-                     * They are limited to the interior of large chambers.
+                     * Leave natural stone pillars.
                      */
                     boolean naturalPillar =
                             insideMassiveCavern
                             && pillarNoise > 0.67
                             && verticalDistance < chamberHeight * 0.80;
 
+                    boolean giantCavern =
+                            insideMassiveCavern
+                            && !naturalPillar;
+
+                    /*
+                     * Underground river corridor.
+                     * Its shape is slightly wider near the water.
+                     */
+                    boolean riverCorridor =
+                            undergroundRiver
+                            && y >= riverSurface - 7
+                            && y <= riverSurface + 3;
+
+                    /*
+                     * Underground lake chamber.
+                     */
+                    boolean lakeChamber =
+                            undergroundLakeRegion
+                            && y >= lakeSurface - 12
+                            && y <= lakeSurface + 4;
+
+                    boolean lakeCave =
+                            lakeChamber
+                            && (largeCavern || giantCavern
+                            || normalCave);
+
+                    boolean carve =
+                            normalCave
+                            || windingTunnel
+                            || largeCavern
+                            || giantCavern
+                            || riverCorridor
+                            || lakeCave;
+
+                    if (!carve) {
+                        continue;
+                    }
+
+                    /*
+                     * Natural pillars must remain intact
+                     * unless the river or lake passes through.
+                     */
                     if (naturalPillar
+                            && !riverCorridor
+                            && !lakeCave
                             && !normalCave
                             && !windingTunnel) {
                         continue;
                     }
 
-                    boolean giantCavern =
-                            insideMassiveCavern
-                            && !naturalPillar;
-
-                    if (!normalCave
-                            && !windingTunnel
-                            && !largeCavern
-                            && !giantCavern) {
-                        continue;
-                    }
+                    /*
+                     * Underground river water.
+                     */
+                    boolean riverWater =
+                            riverCorridor
+                            && y <= riverSurface;
 
                     /*
-                     * Underground water pockets.
-                     * Water is restricted to large open caverns.
+                     * Underground lake water.
                      */
-                    boolean undergroundLake =
+                    boolean lakeWater =
+                            lakeCave
+                            && y <= lakeSurface;
+
+                    /*
+                     * Small isolated underground pools.
+                     */
+                    boolean pocketWater =
                             waterPocket > 0.68
-                            && y <= waterLevel
+                            && y <= pocketSurface
                             && y > minimumCaveY + 4
                             && (largeCavern || giantCavern);
 
-                    if (undergroundLake) {
+                    if (riverWater || lakeWater || pocketWater) {
                         chunkData.setBlock(
                                 x,
                                 y,
@@ -298,6 +409,36 @@ public final class CaveGenerator {
                 || material == Material.GRANITE
                 || material == Material.CALCITE
                 || material == Material.DRIPSTONE_BLOCK;
+    }
+
+    private double fbm2D(
+            double x,
+            double z,
+            int octaves,
+            double lacunarity,
+            double persistence,
+            long salt
+    ) {
+        double value = 0.0;
+        double amplitude = 1.0;
+        double frequency = 1.0;
+        double totalAmplitude = 0.0;
+
+        for (int i = 0; i < octaves; i++) {
+            value += noise2D(
+                    x * frequency,
+                    z * frequency,
+                    salt + i * 7919L
+            ) * amplitude;
+
+            totalAmplitude += amplitude;
+            amplitude *= persistence;
+            frequency *= lacunarity;
+        }
+
+        return totalAmplitude == 0.0
+                ? 0.0
+                : value / totalAmplitude;
     }
 
     private double fbm3D(
