@@ -6,6 +6,12 @@ import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.Material;
 import org.bukkit.block.Biome;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.MultipleFacing;
+import org.bukkit.block.data.type.PointedDripstone;
+import org.bukkit.block.data.type.CaveVines;
 import org.bukkit.generator.ChunkGenerator.ChunkData;
 
 import java.util.Random;
@@ -40,7 +46,7 @@ public final class CaveDecorationGenerator {
             int maxY,
             ChunkData data
     ) {
-        if (!enabled || attempts == 0) {
+        if (!enabled || attempts <= 0) {
             return;
         }
 
@@ -51,10 +57,12 @@ public final class CaveDecorationGenerator {
                         ^ 0x5F3759DFL
         );
 
+        int lowestY = Math.max(minY + 5, -60);
+
         for (int i = 0; i < attempts; i++) {
 
-            int x = random.nextInt(16);
-            int z = random.nextInt(16);
+            int x = 2 + random.nextInt(12);
+            int z = 2 + random.nextInt(12);
 
             int worldX = chunkX * 16 + x;
             int worldZ = chunkZ * 16 + z;
@@ -64,7 +72,6 @@ public final class CaveDecorationGenerator {
                     worldZ
             );
 
-            int lowestY = Math.max(minY + 5, -48);
             int highestY = Math.min(
                     maxY - 6,
                     surfaceY - 10
@@ -78,7 +85,7 @@ public final class CaveDecorationGenerator {
                     highestY - lowestY + 1
             );
 
-            if (data.getType(x, y, z) != Material.AIR) {
+            if (!isAir(data, x, y, z)) {
                 continue;
             }
 
@@ -90,131 +97,208 @@ public final class CaveDecorationGenerator {
 
             if (biome == Biome.LUSH_CAVES) {
 
-                generateLush(
-                        random, x, y, z, data
-                );
+                if (random.nextDouble() < 0.32) {
+                    generateLushPatch(
+                            random, x, y, z, data
+                    );
+                }
+
+                if (random.nextDouble() < 0.055) {
+                    generateGlowBerries(
+                            random, x, y, z, data
+                    );
+                }
 
             } else if (biome == Biome.DRIPSTONE_CAVES) {
 
-                generateDripstone(
-                        random, x, y, z,
-                        data, minY, maxY
-                );
+                if (random.nextDouble() < 0.42) {
+                    generateDripstone(
+                            random, x, y, z,
+                            data, minY, maxY
+                    );
+                }
 
             } else if (biome == Biome.DEEP_DARK) {
 
-                generateDeepDark(
-                        random, x, y, z, data
-                );
+                if (random.nextDouble() < 0.30) {
+                    generateDeepDarkPatch(
+                            random, x, y, z, data
+                    );
+                }
 
             } else {
 
-                generateGeneric(
+                if (random.nextDouble() < 0.075) {
+                    generateGenericPatch(
+                            random, x, y, z, data
+                    );
+                }
+
+                if (random.nextDouble() < 0.025) {
+                    generateWallLichen(
+                            random, x, y, z, data
+                    );
+                }
+            }
+
+            // Rare crystal formations.
+            if (y < 0 && random.nextDouble() < 0.012) {
+                generateCrystalFormation(
                         random, x, y, z, data
                 );
             }
 
-            if (isDeep(worldX, y, worldZ)
+            // Volcanic regions are uncommon.
+            if (isVolcanic(worldX, worldZ)
                     && random.nextDouble() < 0.035) {
 
-                generateCrystal(
+                generateVolcanicPatch(
                         random, x, y, z, data
                 );
             }
 
-            if (isVolcanic(worldX, worldZ)
-                    && random.nextDouble() < 0.12) {
-
-                generateVolcanic(
-                        random, x, y, z, data
-                );
-            }
-
-            if (random.nextDouble() < 0.08) {
-                generateMushroom(
+            // Small mushroom groups.
+            if (random.nextDouble() < 0.018) {
+                generateMushroomPatch(
                         random, x, y, z, data
                 );
             }
         }
     }
 
-    private void generateLush(
+    /*
+     * LUSH CAVE
+     */
+
+    private void generateLushPatch(
             Random random,
             int x,
             int y,
             int z,
             ChunkData data
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))) {
-            return;
-        }
+        int radius = 1 + random.nextInt(2);
 
-        data.setBlock(
-                x, y - 1, z,
-                Material.MOSS_BLOCK
-        );
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
 
-        switch (random.nextInt(6)) {
+                if (dx * dx + dz * dz
+                        > radius * radius + 1) {
+                    continue;
+                }
 
-            case 0 -> setIfAir(
-                    data, x, y, z,
-                    Material.SMALL_DRIPLEAF
-            );
+                int px = x + dx;
+                int pz = z + dz;
 
-            case 1 -> setIfAir(
-                    data, x, y, z,
-                    Material.AZALEA
-            );
+                if (!inside(data, px, y - 1, pz)
+                        || !inside(data, px, y, pz)) {
+                    continue;
+                }
 
-            case 2 -> setIfAir(
-                    data, x, y, z,
-                    Material.FLOWERING_AZALEA
-            );
+                Material floor = data.getType(
+                        px, y - 1, pz
+                );
 
-            case 3 -> setIfAir(
-                    data, x, y, z,
-                    Material.FERN
-            );
+                if (!isNaturalStone(floor)) {
+                    continue;
+                }
 
-            case 4 -> setIfAir(
-                    data, x, y, z,
-                    Material.SHORT_GRASS
-            );
+                if (random.nextDouble() < 0.72) {
+                    data.setBlock(
+                            px, y - 1, pz,
+                            Material.MOSS_BLOCK
+                    );
+                }
 
-            case 5 -> generateGlowBerries(
-                    x, y, z, data
-            );
+                if (data.getType(px, y, pz)
+                        != Material.AIR) {
+                    continue;
+                }
 
-            default -> {
+                if (random.nextDouble() < 0.30) {
+                    data.setBlock(
+                            px, y, pz,
+                            Material.MOSS_CARPET
+                    );
+                } else if (random.nextDouble() < 0.08) {
+                    data.setBlock(
+                            px, y, pz,
+                            Material.FERN
+                    );
+                } else if (random.nextDouble() < 0.035) {
+                    data.setBlock(
+                            px, y, pz,
+                            Material.AZALEA
+                    );
+                }
             }
         }
     }
 
+    /*
+     * GLOW BERRIES
+     */
+
     private void generateGlowBerries(
+            Random random,
             int x,
             int y,
             int z,
             ChunkData data
     ) {
-        for (int length = 1; length <= 4; length++) {
+        int ceilingY = y;
 
-            int targetY = y + length;
+        while (ceilingY < y + 8
+                && inside(data, x, ceilingY + 1, z)
+                && data.getType(
+                        x, ceilingY + 1, z
+                ) == Material.AIR) {
 
-            if (!inside(data, x, targetY, z)) {
+            ceilingY++;
+        }
+
+        int anchorY = ceilingY + 1;
+
+        if (!inside(data, x, anchorY, z)
+                || !isNaturalStone(
+                        data.getType(x, anchorY, z)
+                )) {
+            return;
+        }
+
+        int length = 1 + random.nextInt(4);
+
+        for (int i = 1; i <= length; i++) {
+
+            int targetY = anchorY - i;
+
+            if (!isAir(data, x, targetY, z)) {
                 break;
             }
 
-            if (data.getType(x, targetY, z)
-                    != Material.AIR) {
-                break;
-            }
+            BlockData vineData = Material.CAVE_VINES
+                    .createBlockData();
 
-            data.setBlock(
-                    x, targetY, z,
-                    Material.CAVE_VINES
-            );
+            if (vineData instanceof CaveVines vines) {
+                vines.setBerries(
+                        i == length && random.nextDouble() < 0.65
+                );
+
+                data.setBlock(
+                        x, targetY, z, vines
+                );
+            } else {
+                data.setBlock(
+                        x, targetY, z,
+                        Material.CAVE_VINES
+                );
+            }
         }
     }
+
+    /*
+     * DRIPSTONE CAVE
+     */
 
     private void generateDripstone(
             Random random,
@@ -225,15 +309,15 @@ public final class CaveDecorationGenerator {
             int minY,
             int maxY
     ) {
-        boolean floor = isSolid(
+        boolean floor = isNaturalStone(
                 data.getType(x, y - 1, z)
         );
 
-        boolean ceiling = isSolid(
+        boolean ceiling = isNaturalStone(
                 data.getType(x, y + 1, z)
         );
 
-        if (floor && random.nextDouble() < 0.65) {
+        if (floor && random.nextDouble() < 0.55) {
 
             int length = 1 + random.nextInt(5);
 
@@ -241,22 +325,35 @@ public final class CaveDecorationGenerator {
 
                 int targetY = y + i;
 
-                if (targetY >= maxY - 1
-                        || data.getType(x, targetY, z)
-                        != Material.AIR) {
+                if (targetY >= maxY - 2
+                        || !isAir(data, x, targetY, z)) {
                     break;
                 }
 
-                data.setBlock(
+                PointedDripstone.Thickness thickness;
+
+                if (i == 0) {
+                    thickness = PointedDripstone.Thickness.BASE;
+                } else if (i == length - 1) {
+                    thickness = PointedDripstone.Thickness.TIP;
+                } else if (i == 1) {
+                    thickness = PointedDripstone.Thickness.MIDDLE;
+                } else {
+                    thickness = PointedDripstone.Thickness.FRUSTUM;
+                }
+
+                setDripstone(
+                        data,
                         x,
                         targetY,
                         z,
-                        Material.POINTED_DRIPSTONE
+                        BlockFace.UP,
+                        thickness
                 );
             }
         }
 
-        if (ceiling && random.nextDouble() < 0.65) {
+        if (ceiling && random.nextDouble() < 0.55) {
 
             int length = 1 + random.nextInt(5);
 
@@ -264,192 +361,472 @@ public final class CaveDecorationGenerator {
 
                 int targetY = y - i;
 
-                if (targetY <= minY + 1
-                        || data.getType(x, targetY, z)
-                        != Material.AIR) {
+                if (targetY <= minY + 2
+                        || !isAir(data, x, targetY, z)) {
                     break;
                 }
 
-                data.setBlock(
+                PointedDripstone.Thickness thickness;
+
+                if (i == 0) {
+                    thickness = PointedDripstone.Thickness.BASE;
+                } else if (i == length - 1) {
+                    thickness = PointedDripstone.Thickness.TIP;
+                } else if (i == 1) {
+                    thickness = PointedDripstone.Thickness.MIDDLE;
+                } else {
+                    thickness = PointedDripstone.Thickness.FRUSTUM;
+                }
+
+                setDripstone(
+                        data,
                         x,
                         targetY,
                         z,
-                        Material.POINTED_DRIPSTONE
+                        BlockFace.DOWN,
+                        thickness
                 );
             }
         }
     }
 
-    private void generateCrystal(
-            Random random,
+    private void setDripstone(
+            ChunkData data,
             int x,
             int y,
             int z,
-            ChunkData data
+            BlockFace direction,
+            PointedDripstone.Thickness thickness
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))
-                || !isAir(data, x, y, z)) {
-            return;
+        BlockData blockData = Material.POINTED_DRIPSTONE
+                .createBlockData();
+
+        if (blockData instanceof PointedDripstone dripstone) {
+
+            dripstone.setVerticalDirection(direction);
+            dripstone.setThickness(thickness);
+
+            data.setBlock(
+                    x, y, z, dripstone
+            );
         }
-
-        data.setBlock(
-                x, y - 1, z,
-                Material.AMETHYST_BLOCK
-        );
-
-        Material crystal = random.nextInt(4) == 0
-                ? Material.LARGE_AMETHYST_BUD
-                : Material.AMETHYST_CLUSTER;
-
-        data.setBlock(
-                x, y, z,
-                crystal
-        );
     }
 
-    private void generateDeepDark(
+    /*
+     * DEEP DARK
+     */
+
+    private void generateDeepDarkPatch(
             Random random,
             int x,
             int y,
             int z,
             ChunkData data
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))) {
+        if (!isNaturalStone(data.getType(x, y - 1, z))) {
             return;
         }
 
-        data.setBlock(
-                x, y - 1, z,
-                Material.SCULK
-        );
+        int radius = 1 + random.nextInt(2);
 
-        if (random.nextDouble() < 0.25) {
-            setIfAir(
-                    data, x, y, z,
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+
+                int px = x + dx;
+                int pz = z + dz;
+
+                if (!inside(data, px, y - 1, pz)) {
+                    continue;
+                }
+
+                if (random.nextDouble() < 0.52
+                        && isNaturalStone(
+                                data.getType(px, y - 1, pz)
+                        )) {
+
+                    data.setBlock(
+                            px, y - 1, pz,
+                            Material.SCULK
+                    );
+                }
+            }
+        }
+
+        if (random.nextDouble() < 0.18) {
+            setWallVein(
+                    random, x, y, z, data,
                     Material.SCULK_VEIN
             );
         }
 
-        if (random.nextDouble() < 0.025) {
-            setIfAir(
-                    data, x, y, z,
+        if (random.nextDouble() < 0.012
+                && isNaturalStone(
+                        data.getType(x, y - 1, z)
+                )) {
+
+            data.setBlock(
+                    x, y - 1, z,
                     Material.SCULK_CATALYST
             );
         }
     }
 
-    private void generateVolcanic(
+    /*
+     * GENERIC CAVE DECORATION
+     */
+
+    private void generateGenericPatch(
             Random random,
             int x,
             int y,
             int z,
             ChunkData data
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))) {
+        if (!isNaturalStone(data.getType(x, y - 1, z))) {
             return;
         }
 
-        data.setBlock(
-                x, y - 1, z,
-                random.nextBoolean()
-                        ? Material.BASALT
-                        : Material.BLACKSTONE
-        );
+        int radius = random.nextInt(2) + 1;
 
-        if (random.nextDouble() < 0.12) {
-            setIfAir(
-                    data, x, y, z,
-                    Material.MAGMA_BLOCK
-            );
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+
+                int px = x + dx;
+                int pz = z + dz;
+
+                if (!inside(data, px, y - 1, pz)) {
+                    continue;
+                }
+
+                if (random.nextDouble() < 0.22
+                        && isNaturalStone(
+                                data.getType(px, y - 1, pz)
+                        )) {
+
+                    data.setBlock(
+                            px, y - 1, pz,
+                            Material.MOSSY_COBBLESTONE
+                    );
+                }
+            }
+        }
+    }
+
+    /*
+     * WALL LICHEN
+     */
+
+    private void generateWallLichen(
+            Random random,
+            int x,
+            int y,
+            int z,
+            ChunkData data
+    ) {
+        BlockFace[] faces = {
+                BlockFace.NORTH,
+                BlockFace.SOUTH,
+                BlockFace.EAST,
+                BlockFace.WEST,
+                BlockFace.UP,
+                BlockFace.DOWN
+        };
+
+        BlockFace face = faces[random.nextInt(faces.length)];
+
+        int supportX = x + face.getModX();
+        int supportY = y + face.getModY();
+        int supportZ = z + face.getModZ();
+
+        if (!inside(data, supportX, supportY, supportZ)
+                || !isNaturalStone(
+                        data.getType(
+                                supportX,
+                                supportY,
+                                supportZ
+                        )
+                )) {
+            return;
         }
 
-        if (random.nextDouble() < 0.025) {
-            setIfAir(
-                    data, x, y, z,
+        BlockData blockData = Material.GLOW_LICHEN
+                .createBlockData();
+
+        if (blockData instanceof MultipleFacing facing) {
+
+            facing.setFace(face, true);
+
+            data.setBlock(
+                    x, y, z, facing
+            );
+        }
+    }
+
+    /*
+     * CRYSTAL FORMATION
+     */
+
+    private void generateCrystalFormation(
+            Random random,
+            int x,
+            int y,
+            int z,
+            ChunkData data
+    ) {
+        if (!isNaturalStone(data.getType(x, y - 1, z))
+                || !isAir(data, x, y, z)) {
+            return;
+        }
+
+        int radius = random.nextInt(2) + 1;
+
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+
+                int px = x + dx;
+                int pz = z + dz;
+
+                if (!inside(data, px, y - 1, pz)
+                        || !inside(data, px, y, pz)) {
+                    continue;
+                }
+
+                if (!isNaturalStone(
+                        data.getType(px, y - 1, pz)
+                )) {
+                    continue;
+                }
+
+                if (random.nextDouble() < 0.65) {
+                    data.setBlock(
+                            px, y - 1, pz,
+                            Material.AMETHYST_BLOCK
+                    );
+                }
+
+                if (data.getType(px, y, pz) != Material.AIR
+                        || random.nextDouble() > 0.35) {
+                    continue;
+                }
+
+                Material crystal;
+
+                int choice = random.nextInt(4);
+
+                if (choice == 0) {
+                    crystal = Material.LARGE_AMETHYST_BUD;
+                } else if (choice == 1) {
+                    crystal = Material.MEDIUM_AMETHYST_BUD;
+                } else {
+                    crystal = Material.SMALL_AMETHYST_BUD;
+                }
+
+                BlockData crystalData = crystal.createBlockData();
+
+                if (crystalData instanceof Directional directional) {
+                    directional.setFacing(BlockFace.UP);
+
+                    data.setBlock(
+                            px, y, pz, directional
+                    );
+                }
+            }
+        }
+    }
+
+    /*
+     * VOLCANIC CAVE
+     */
+
+    private void generateVolcanicPatch(
+            Random random,
+            int x,
+            int y,
+            int z,
+            ChunkData data
+    ) {
+        if (!isNaturalStone(data.getType(x, y - 1, z))) {
+            return;
+        }
+
+        int radius = 1 + random.nextInt(2);
+
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+
+                int px = x + dx;
+                int pz = z + dz;
+
+                if (!inside(data, px, y - 1, pz)) {
+                    continue;
+                }
+
+                if (random.nextDouble() < 0.48
+                        && isNaturalStone(
+                                data.getType(px, y - 1, pz)
+                        )) {
+
+                    data.setBlock(
+                            px,
+                            y - 1,
+                            pz,
+                            random.nextBoolean()
+                                    ? Material.BASALT
+                                    : Material.BLACKSTONE
+                    );
+                }
+
+                if (random.nextDouble() < 0.035
+                        && isAir(data, px, y, pz)) {
+
+                    data.setBlock(
+                            px, y, pz,
+                            Material.MAGMA_BLOCK
+                    );
+                }
+            }
+        }
+
+        if (random.nextDouble() < 0.008
+                && isAir(data, x, y, z)) {
+
+            data.setBlock(
+                    x, y, z,
                     Material.LAVA
             );
         }
     }
 
-    private void generateMushroom(
+    /*
+     * MUSHROOM GROUPS
+     */
+
+    private void generateMushroomPatch(
             Random random,
             int x,
             int y,
             int z,
             ChunkData data
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))) {
-            return;
-        }
+        int radius = random.nextInt(2) + 1;
 
-        setIfAir(
-                data,
-                x, y, z,
-                random.nextBoolean()
-                        ? Material.RED_MUSHROOM
-                        : Material.BROWN_MUSHROOM
-        );
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+
+                int px = x + dx;
+                int pz = z + dz;
+
+                if (!inside(data, px, y - 1, pz)
+                        || !inside(data, px, y, pz)) {
+                    continue;
+                }
+
+                if (!isNaturalStone(
+                        data.getType(px, y - 1, pz)
+                ) || !isAir(data, px, y, pz)) {
+                    continue;
+                }
+
+                if (random.nextDouble() < 0.16) {
+                    data.setBlock(
+                            px,
+                            y,
+                            pz,
+                            random.nextBoolean()
+                                    ? Material.RED_MUSHROOM
+                                    : Material.BROWN_MUSHROOM
+                    );
+                }
+            }
+        }
     }
 
-    private void generateGeneric(
+    /*
+     * SCULK VEIN
+     */
+
+    private void setWallVein(
             Random random,
             int x,
             int y,
             int z,
-            ChunkData data
+            ChunkData data,
+            Material material
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))) {
+        BlockFace[] faces = {
+                BlockFace.NORTH,
+                BlockFace.SOUTH,
+                BlockFace.EAST,
+                BlockFace.WEST,
+                BlockFace.UP,
+                BlockFace.DOWN
+        };
+
+        BlockFace face = faces[random.nextInt(faces.length)];
+
+        int sx = x + face.getModX();
+        int sy = y + face.getModY();
+        int sz = z + face.getModZ();
+
+        if (!inside(data, sx, sy, sz)
+                || !isNaturalStone(data.getType(sx, sy, sz))) {
             return;
         }
 
-        if (random.nextDouble() < 0.12) {
+        BlockData blockData = material.createBlockData();
+
+        if (blockData instanceof MultipleFacing facing) {
+
+            facing.setFace(face, true);
+
             data.setBlock(
-                    x, y - 1, z,
-                    Material.MOSSY_COBBLESTONE
-            );
-        }
-
-        if (random.nextDouble() < 0.08) {
-            setIfAir(
-                    data, x, y, z,
-                    Material.GLOW_LICHEN
+                    x, y, z, facing
             );
         }
     }
 
-    private boolean isDeep(
-            int x,
-            int y,
-            int z
-    ) {
-        return y < -10;
-    }
+    /*
+     * VOLCANIC REGION DETECTION
+     */
 
     private boolean isVolcanic(
             int x,
             int z
     ) {
+        int cellX = Math.floorDiv(x, 96);
+        int cellZ = Math.floorDiv(z, 96);
+
         long value = seed
-                ^ ((long) x * 341873128712L)
-                ^ ((long) z * 132897987541L);
+                ^ ((long) cellX * 341873128712L)
+                ^ ((long) cellZ * 132897987541L)
+                ^ 0x7A4D93B1L;
 
         value ^= value >>> 30;
         value *= 0xbf58476d1ce4e5b9L;
         value ^= value >>> 27;
+        value *= 0x94d049bb133111ebL;
+        value ^= value >>> 31;
 
-        return (value & 255L) < 22L;
+        return (value & 1023L) < 28L;
     }
 
-    private void setIfAir(
-            ChunkData data,
-            int x,
-            int y,
-            int z,
-            Material material
-    ) {
-        if (isAir(data, x, y, z)) {
-            data.setBlock(x, y, z, material);
-        }
+    /*
+     * BLOCK HELPERS
+     */
+
+    private boolean isNaturalStone(Material material) {
+        return material == Material.STONE
+                || material == Material.DEEPSLATE
+                || material == Material.TUFF
+                || material == Material.ANDESITE
+                || material == Material.DIORITE
+                || material == Material.GRANITE
+                || material == Material.CALCITE
+                || material == Material.DRIPSTONE_BLOCK
+                || material == Material.MOSS_BLOCK
+                || material == Material.MOSSY_COBBLESTONE
+                || material == Material.BASALT
+                || material == Material.BLACKSTONE;
     }
 
     private boolean isAir(
@@ -472,12 +849,5 @@ public final class CaveDecorationGenerator {
                 && z >= 0 && z < 16
                 && y >= data.getMinHeight()
                 && y < data.getMaxHeight();
-    }
-
-    private boolean isSolid(Material material) {
-        return material.isSolid()
-                && material != Material.BEDROCK
-                && material != Material.WATER
-                && material != Material.LAVA;
     }
 }
