@@ -257,10 +257,6 @@ public final class TerrainEngine {
                 - valleyDepth
                 - canyonDepth;
 
-        /*
-         * Natural river valley.
-         * The valley is wider and shallower than the river channel.
-         */
         double riverValley = getRiverValleyFactor(x, z);
         double riverChannel = getRiverFactor(x, z);
 
@@ -279,23 +275,18 @@ public final class TerrainEngine {
                 + continental * 9.0
                 + rolling * 3.0;
 
-        double terrain = lerp(
+        double result = lerp(
                 oceanHeight,
                 landHeight,
                 landMask
         );
 
-        terrain = Math.max(minHeight, terrain);
-        terrain = Math.min(maxHeight, terrain);
+        result = Math.max(minHeight, result);
+        result = Math.min(maxHeight, result);
 
-        return (int) Math.round(terrain);
+        return (int) Math.round(result);
     }
 
-    /*
-     * Main water channel.
-     * Returns 0.0 outside the channel and approaches 1.0
-     * near its center.
-     */
     public double getRiverFactor(int x, int z) {
 
         double distance = getRiverDistance(x, z);
@@ -317,10 +308,6 @@ public final class TerrainEngine {
         );
     }
 
-    /*
-     * Wider surrounding valley.
-     * Used to create natural river banks and terraces.
-     */
     public double getRiverValleyFactor(int x, int z) {
 
         double distance = getRiverDistance(x, z);
@@ -337,6 +324,24 @@ public final class TerrainEngine {
                 channelOuter,
                 valleyOuter,
                 distance
+        );
+    }
+
+    /*
+     * Stable river water elevation.
+     * Small changes happen over large distances,
+     * not from block to block.
+     */
+    public int getRiverWaterLevel(int x, int z) {
+
+        double regionalLevel = fbm(
+                x * 0.00035,
+                z * 0.00035,
+                seed + 1900
+        );
+
+        return (int) Math.round(
+                baseHeight - 4.0 + regionalLevel * 2.0
         );
     }
 
