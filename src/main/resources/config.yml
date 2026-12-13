@@ -62,15 +62,6 @@ caves:
   decorations: true
   decoration-attempts: 100
 
-  underground-structures:
-    enabled: true
-    secret-rooms: true
-    ancient-ruins: true
-    boss-chambers: true
-    spacing: 18
-    minimum-depth: 24
-    maximum-depth: 55
-
   types:
     tunnels: true
     massive-caverns: true
@@ -94,6 +85,15 @@ caves:
     mushrooms: true
     lava-pools: true
     water-pools: true
+
+  underground-structures:
+    enabled: true
+    secret-rooms: true
+    ancient-ruins: true
+    boss-chambers: true
+    spacing: 18
+    minimum-depth: 24
+    maximum-depth: 55
 
   dungeons:
     enabled: true
