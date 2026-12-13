@@ -28,11 +28,52 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
                     + ChatColor.GRAY;
 
     private static final List<String> STRUCTURE_TYPES = List.of(
+            "ancient_ruins",
+            "abandoned_castle",
+            "watchtower",
+            "forgotten_village",
+            "ancient_temple",
+            "forest_shrine",
+            "hunters_camp",
+            "witch_hut",
+            "druid_circle",
+            "tree_sanctuary",
+            "mountain_fortress",
+            "summit_temple",
+            "cliff_watchtower",
+            "mountain_mine",
+            "stone_bridge",
+            "sky_bridge",
+            "desert_pyramid",
+            "oasis_shrine",
+            "canyon_outpost",
+            "buried_temple",
+            "savanna_village",
+            "jungle_temple",
+            "bamboo_monastery",
+            "swamp_ruins",
+            "mangrove_dock",
+            "frozen_citadel",
+            "ice_shrine",
+            "tundra_camp",
+            "volcanic_altar",
+            "lava_fortress",
+            "crystal_shrine",
+            "mushroom_house",
+            "coastal_lighthouse",
+            "fishing_hamlet",
+            "shipwreck",
+            "sunken_temple",
+            "underwater_ruins",
+            "atlantis_sanctum",
+            "sky_temple",
+            "cloud_castle",
+            "floating_outpost",
+            "dungeon",
             "temple",
             "ruins",
             "tower",
-            "camp",
-            "dungeon"
+            "camp"
     );
 
     public WorldCommand(VortexWorld plugin) {
@@ -174,7 +215,7 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
                 }
 
                 if (args.length != 2) {
-                    send(sender, "Gunakan: /vw locate <temple|ruins|tower|camp|dungeon>");
+                    send(sender, "Gunakan: /vw locate <structure_id|dungeon>");
                     return true;
                 }
 
@@ -193,7 +234,7 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
                 }
 
                 if (args.length != 2) {
-                    send(sender, "Gunakan: /vw tpstructure <temple|ruins|tower|camp|dungeon>");
+                    send(sender, "Gunakan: /vw tpstructure <structure_id|dungeon>");
                     return true;
                 }
 
@@ -258,7 +299,7 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
 
         if (!STRUCTURE_TYPES.contains(normalized)) {
             send(player, "Jenis struktur tidak dikenal.");
-            send(player, "Pilihan: temple, ruins, tower, camp, dungeon.");
+            send(player, "Gunakan ID struktur dari daftar tab-complete atau dungeon.");
             return;
         }
 
@@ -309,8 +350,8 @@ public final class WorldCommand implements CommandExecutor, TabCompleter {
         send(sender, "/vw create <nama> <normal|vortex> [seed]");
         send(sender, "/vw delete <nama>");
         send(sender, "/vw tp <nama>");
-        send(sender, "/vw locate <jenis>");
-        send(sender, "/vw tpstructure <jenis>");
+        send(sender, "/vw locate <structure_id>");
+        send(sender, "/vw tpstructure <structure_id>");
         send(sender, "/vw list");
         send(sender, "/vw seed");
         send(sender, "/vw info");
