@@ -1,12 +1,11 @@
 
 package id.vortexworld.structure;
 
+import id.vortexworld.biome.BiomeManager;
 import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
-
-import java.util.Random;
 
 public final class StructureLocator {
 
@@ -20,9 +19,11 @@ public final class StructureLocator {
 
     private final long seed;
     private final TerrainEngine terrain;
-    private final int structureSpacing;
+    private final StructureGenerator generator;
+
     private final int dungeonSpacing;
-    private final int seaLevel;
+    private final int minimumDungeonDepth;
+    private final int maximumDungeonDepth;
 
     public StructureLocator(
             long seed,
@@ -30,19 +31,12 @@ public final class StructureLocator {
     ) {
         this.seed = seed;
 
-        this.structureSpacing = spacing(
-                config.getString("structures.frequency", "frequent"),
-                96
+        int seaLevel = config.getInt(
+                "world.sea-level",
+                62
         );
 
-        this.dungeonSpacing = spacing(
-                config.getString("dungeons.frequency", "frequent"),
-                112
-        );
-
-        this.seaLevel = config.getInt("world.sea-level", 62);
-
-        this.terrain = new TerrainEngine(
+        terrain = new TerrainEngine(
                 seed,
                 config.getDouble("terrain.continental-scale", 0.004),
                 config.getDouble("terrain.detail-scale", 0.025),
@@ -55,6 +49,34 @@ public final class StructureLocator {
                 config.getInt("rivers.width", 5),
                 config.getInt("rivers.depth", 4)
         );
+
+        BiomeManager biomes = new BiomeManager(
+                seed,
+                terrain,
+                seaLevel
+        );
+
+        generator = new StructureGenerator(
+                seed,
+                terrain,
+                biomes,
+                config
+        );
+
+        dungeonSpacing = Math.max(
+                1,
+                config.getInt("caves.dungeons.spacing", 32)
+        );
+
+        minimumDungeonDepth = Math.max(
+                20,
+                config.getInt("caves.dungeons.minimum-depth", 30)
+        );
+
+        maximumDungeonDepth = Math.max(
+                minimumDungeonDepth,
+                config.getInt("caves.dungeons.maximum-depth", 65)
+        );
     }
 
     public Result findNearest(
@@ -63,199 +85,93 @@ public final class StructureLocator {
             int playerZ,
             String requestedType
     ) {
-        String target = normalize(requestedType);
+        if (requestedType == null) return null;
 
-        if (target == null) {
-            return null;
+        if (requestedType.equalsIgnoreCase("dungeon")) {
+            return findNearestDungeon(
+                    world,
+                    playerX,
+                    playerZ
+            );
         }
 
-        int centerX = Math.floorDiv(playerX, structureSpacing);
-        int centerZ = Math.floorDiv(playerZ, structureSpacing);
+        return generator.findNearest(
+                world,
+                playerX,
+                playerZ,
+                requestedType
+        );
+    }
+
+    private Result findNearestDungeon(
+            World world,
+            int playerX,
+            int playerZ
+    ) {
+        int centerChunkX = Math.floorDiv(playerX, 16);
+        int centerChunkZ = Math.floorDiv(playerZ, 16);
 
         Result best = null;
         double bestDistance = Double.MAX_VALUE;
 
-        int radius = 24;
+        int radius = 64;
 
-        for (int cx = centerX - radius; cx <= centerX + radius; cx++) {
-            for (int cz = centerZ - radius; cz <= centerZ + radius; cz++) {
+        for (int chunkX = centerChunkX - radius;
+             chunkX <= centerChunkX + radius;
+             chunkX++) {
 
-                Random random = createRandom(cx, cz, 1000);
+            for (int chunkZ = centerChunkZ - radius;
+                 chunkZ <= centerChunkZ + radius;
+                 chunkZ++) {
 
-                int anchorX = cx * structureSpacing + 12
-                        + random.nextInt(Math.max(1, structureSpacing - 24));
-
-                int anchorZ = cz * structureSpacing + 12
-                        + random.nextInt(Math.max(1, structureSpacing - 24));
-
-                int type = random.nextInt(4);
-
-                String generatedType = switch (type) {
-                    case 0 -> "ruins";
-                    case 1 -> "camp";
-                    case 2 -> "tower";
-                    default -> "temple";
-                };
-
-                if (!target.equals(generatedType)) {
-                    continue;
-                }
-
-                int ground = terrain.getHeight(anchorX, anchorZ);
-
-                if (ground <= seaLevel + 2
-                        || ground + 15 >= world.getMaxHeight()
-                        || ground < world.getMinHeight()) {
-                    continue;
-                }
-
-                double distance = distance(
-                        playerX,
-                        playerZ,
-                        anchorX,
-                        anchorZ
+                java.util.Random random = new java.util.Random(
+                        seed
+                                ^ ((long) chunkX * 341873128712L)
+                                ^ ((long) chunkZ * 132897987541L)
+                                ^ 0x6A09E667F3BCC909L
                 );
 
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-
-                    best = new Result(
-                            generatedType,
-                            anchorX,
-                            ground + 2,
-                            anchorZ,
-                            distance
-                    );
-                }
-            }
-        }
-
-        int dungeonCenterX = Math.floorDiv(playerX, dungeonSpacing);
-        int dungeonCenterZ = Math.floorDiv(playerZ, dungeonSpacing);
-
-        for (int cx = dungeonCenterX - radius;
-             cx <= dungeonCenterX + radius;
-             cx++) {
-
-            for (int cz = dungeonCenterZ - radius;
-                 cz <= dungeonCenterZ + radius;
-                 cz++) {
-
-                Random random = createRandom(cx, cz, 2000);
-
-                int anchorX = cx * dungeonSpacing + 14
-                        + random.nextInt(Math.max(1, dungeonSpacing - 28));
-
-                int anchorZ = cz * dungeonSpacing + 14
-                        + random.nextInt(Math.max(1, dungeonSpacing - 28));
-
-                int surface = terrain.getHeight(anchorX, anchorZ);
-
-                int roomY = surface - 20 - random.nextInt(12);
-
-                if (roomY < world.getMinHeight() + 5
-                        || roomY + 8 >= world.getMaxHeight()) {
+                if (random.nextInt(dungeonSpacing) != 0) {
                     continue;
                 }
 
-                if (!target.equals("dungeon")) {
+                int x = chunkX * 16 + 8;
+                int z = chunkZ * 16 + 8;
+
+                int surface = terrain.getHeight(x, z);
+
+                int depth = minimumDungeonDepth
+                        + random.nextInt(
+                                maximumDungeonDepth
+                                        - minimumDungeonDepth
+                                        + 1
+                        );
+
+                int floorY = surface - depth;
+
+                if (floorY < world.getMinHeight() + 8
+                        || floorY + 12 >= world.getMaxHeight()) {
                     continue;
                 }
 
-                double distance = distance(
-                        playerX,
-                        playerZ,
-                        anchorX,
-                        anchorZ
-                );
+                double dx = x - playerX;
+                double dz = z - playerZ;
+                double distance = Math.sqrt(dx * dx + dz * dz);
 
                 if (distance < bestDistance) {
                     bestDistance = distance;
 
                     best = new Result(
                             "dungeon",
-                            anchorX,
-                            roomY + 2,
-                            anchorZ,
+                            x,
+                            floorY + 1,
+                            z,
                             distance
                     );
                 }
             }
         }
 
-        if (best == null) {
-            return null;
-        }
-
-        return new Result(
-                best.type(),
-                best.x(),
-                best.y(),
-                best.z(),
-                bestDistance
-        );
-    }
-
-    private String normalize(String type) {
-        if (type == null) {
-            return null;
-        }
-
-        return switch (type.toLowerCase()) {
-            case "temple" -> "temple";
-            case "ruins", "ruin" -> "ruins";
-            case "tower", "watchtower" -> "tower";
-            case "camp" -> "camp";
-            case "dungeon" -> "dungeon";
-            default -> null;
-        };
-    }
-
-    private double distance(
-            int x1,
-            int z1,
-            int x2,
-            int z2
-    ) {
-        double dx = x2 - x1;
-        double dz = z2 - z1;
-
-        return Math.sqrt(dx * dx + dz * dz);
-    }
-
-    private Random createRandom(
-            int x,
-            int z,
-            long salt
-    ) {
-        return new Random(hash(x, z) ^ seed ^ salt);
-    }
-
-    private long hash(int x, int z) {
-        long value = seed;
-
-        value ^= (long) x * 341873128712L;
-        value ^= (long) z * 132897987541L;
-
-        value = (value ^ (value >>> 30))
-                * 0xbf58476d1ce4e5b9L;
-
-        value = (value ^ (value >>> 27))
-                * 0x94d049bb133111ebL;
-
-        return value ^ (value >>> 31);
-    }
-
-    private int spacing(String frequency, int fallback) {
-        if (frequency == null) {
-            return fallback;
-        }
-
-        return switch (frequency.toLowerCase()) {
-            case "frequent" -> 64;
-            case "moderate" -> 96;
-            case "rare" -> 160;
-            default -> fallback;
-        };
+        return best;
     }
 }
