@@ -2,6 +2,7 @@
 package id.vortexworld.generator;
 
 import id.vortexworld.biome.BiomeManager;
+import id.vortexworld.cave.CaveGenerator;
 import id.vortexworld.nature.NatureGenerator;
 import id.vortexworld.river.RiverGenerator;
 import id.vortexworld.structure.StructureGenerator;
@@ -22,6 +23,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final TerrainEngine terrain;
     private final BiomeManager biomeManager;
 
+    private final CaveGenerator caves;
     private final NatureGenerator nature;
     private final RiverGenerator river;
     private final StructureGenerator structures;
@@ -101,6 +103,16 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 seed,
                 terrain,
                 seaLevel
+        );
+
+        /*
+         * CAVE SYSTEM
+         */
+
+        caves = new CaveGenerator(
+                seed,
+                terrain,
+                config
         );
 
         /*
@@ -191,10 +203,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     }
 
     /*
-     * TERRAIN GENERATION
-     *
-     * Every column is generated from VortexWorld terrain.
-     * Vanilla terrain is not used.
+     * TERRAIN + CAVE GENERATION
      */
 
     @Override
@@ -208,6 +217,10 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         int minY = data.getMinHeight();
         int maxY = data.getMaxHeight();
+
+        /*
+         * CREATE CUSTOM TERRAIN
+         */
 
         for (int x = 0; x < 16; x++) {
 
@@ -242,6 +255,18 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 }
             }
         }
+
+        /*
+         * CARVE UNDERGROUND CAVES
+         */
+
+        caves.generate(
+                data,
+                chunkX,
+                chunkZ,
+                minY,
+                maxY
+        );
     }
 
     /*
@@ -288,7 +313,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 );
 
                 /*
-                 * Select surface biome.
+                 * SELECT SURFACE BIOME
                  */
 
                 Biome biome = biomeManager.selectBiome(
@@ -307,7 +332,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 );
 
                 /*
-                 * Surface layer.
+                 * SURFACE LAYER
                  */
 
                 data.setBlock(
@@ -318,7 +343,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 );
 
                 /*
-                 * Natural underground filler.
+                 * UNDERGROUND FILLER
                  */
 
                 for (int depth = 1; depth <= 4; depth++) {
@@ -338,7 +363,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 }
 
                 /*
-                 * Ocean water.
+                 * OCEAN WATER
                  */
 
                 if (height < actualSeaLevel) {
@@ -417,23 +442,12 @@ public final class VortexChunkGenerator extends ChunkGenerator {
             int height
     ) {
 
-        /*
-         * Snowy mountain peaks.
-         */
-
         if (biome == Biome.FROZEN_PEAKS
-                || biome == Biome.SNOWY_SLOPES) {
+                || biome == Biome.SNOWY_SLOPES
+                || biome == Biome.GROVE) {
 
             return Material.SNOW_BLOCK;
         }
-
-        if (biome == Biome.GROVE) {
-            return Material.SNOW_BLOCK;
-        }
-
-        /*
-         * Ocean floor.
-         */
 
         if (biome == Biome.DEEP_OCEAN
                 || biome == Biome.FROZEN_OCEAN) {
@@ -449,19 +463,11 @@ public final class VortexChunkGenerator extends ChunkGenerator {
             return Material.SAND;
         }
 
-        /*
-         * Desert and beaches.
-         */
-
         if (biome == Biome.DESERT
                 || biome == Biome.BEACH) {
 
             return Material.SAND;
         }
-
-        /*
-         * Badlands.
-         */
 
         if (biome == Biome.BADLANDS) {
             return Material.RED_SAND;
@@ -471,37 +477,21 @@ public final class VortexChunkGenerator extends ChunkGenerator {
             return Material.TERRACOTTA;
         }
 
-        /*
-         * Wetlands.
-         */
-
         if (biome == Biome.SWAMP
                 || biome == Biome.MANGROVE_SWAMP) {
 
             return Material.MUD;
         }
 
-        /*
-         * Mushroom biome.
-         */
-
         if (biome == Biome.MUSHROOM_FIELDS) {
             return Material.MYCELIUM;
         }
-
-        /*
-         * Taiga.
-         */
 
         if (biome == Biome.OLD_GROWTH_PINE_TAIGA
                 || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
 
             return Material.PODZOL;
         }
-
-        /*
-         * Default land.
-         */
 
         return Material.GRASS_BLOCK;
     }
@@ -615,8 +605,6 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
     /*
      * FULL CUSTOM GENERATION
-     *
-     * Vanilla decorations and structures are disabled.
      */
 
     @Override
