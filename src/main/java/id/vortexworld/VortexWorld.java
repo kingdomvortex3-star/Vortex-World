@@ -2,6 +2,7 @@
 package id.vortexworld;
 
 import id.vortexworld.command.WorldCommand;
+import id.vortexworld.structure.VillagePopulationListener;
 import id.vortexworld.world.WorldManager;
 
 import org.bukkit.command.PluginCommand;
@@ -17,8 +18,12 @@ public final class VortexWorld extends JavaPlugin {
 
         worldManager = new WorldManager(this);
 
-        WorldCommand command = new WorldCommand(this);
+        getServer().getPluginManager().registerEvents(
+                new VillagePopulationListener(this),
+                this
+        );
 
+        WorldCommand command = new WorldCommand(this);
         PluginCommand vw = getCommand("vw");
 
         if (vw == null) {
@@ -33,6 +38,7 @@ public final class VortexWorld extends JavaPlugin {
         getLogger().info("================================");
         getLogger().info(" VortexWorld v" + getPluginMeta().getVersion());
         getLogger().info(" Advanced Hybrid World Generation");
+        getLogger().info(" Village Population: Enabled");
         getLogger().info(" Developer: Vortex Teams");
         getLogger().info("================================");
     }
