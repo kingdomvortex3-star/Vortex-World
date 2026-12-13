@@ -45,11 +45,44 @@ generation:
 
 caves:
   enabled: true
+
   minimum-y: -48
   surface-buffer: 8
+
   scale: 0.035
   threshold: 0.43
   tunnel-threshold: 0.94
   cavern-threshold: 0.68
+
+  chamber-scale: 0.009
+  crystal-scale: 0.018
+  volcanic-scale: 0.012
+  frozen-scale: 0.015
+  water-scale: 0.010
+
   decorations: true
   decoration-attempts: 100
+
+  types:
+    tunnels: true
+    massive-caverns: true
+    underground-lakes: true
+    underground-rivers: true
+    crystal-caves: true
+    volcanic-caves: true
+    frozen-caves: true
+    lush-caves: true
+    dripstone-caves: true
+    deep-dark: true
+    mushroom-caves: true
+
+  features:
+    pillars: true
+    stalactites: true
+    stalagmites: true
+    crystals: true
+    sculk: true
+    moss: true
+    mushrooms: true
+    lava-pools: true
+    water-pools: true
