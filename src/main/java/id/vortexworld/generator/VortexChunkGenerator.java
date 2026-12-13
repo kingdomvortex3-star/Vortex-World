@@ -9,6 +9,7 @@ import id.vortexworld.cave.DungeonGenerator;
 import id.vortexworld.nature.NatureGenerator;
 import id.vortexworld.river.RiverGenerator;
 import id.vortexworld.structure.StructureGenerator;
+import id.vortexworld.structure.VillageGenerator;
 import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.Material;
@@ -34,6 +35,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final NatureGenerator nature;
     private final RiverGenerator river;
     private final StructureGenerator structures;
+    private final VillageGenerator villages;
 
     private final int seaLevel;
 
@@ -45,6 +47,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final boolean riversEnabled;
     private final boolean natureEnabled;
     private final boolean structuresEnabled;
+    private final boolean villagesEnabled;
 
     public VortexChunkGenerator(long seed, FileConfiguration config) {
 
@@ -137,6 +140,17 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         structuresEnabled = config.getBoolean("structures.enabled", true);
 
         structures = new StructureGenerator(seed, terrain, config);
+
+        villagesEnabled = config.getBoolean("villages.enabled", true);
+
+        villages = new VillageGenerator(
+                seed,
+                terrain,
+                biomeManager,
+                config.getInt("villages.spacing", 512),
+                config.getDouble("villages.spawn-chance", 0.18),
+                seaLevel
+        );
 
         generateBedrock = config.getBoolean("generation.bedrock", true);
     }
@@ -277,6 +291,16 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         if (structuresEnabled) {
             structures.generate(
+                    chunkX,
+                    chunkZ,
+                    minY,
+                    maxY,
+                    data
+            );
+        }
+
+        if (villagesEnabled) {
+            villages.generate(
                     chunkX,
                     chunkZ,
                     minY,
