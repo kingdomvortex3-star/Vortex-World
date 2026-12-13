@@ -1,5 +1,6 @@
-
 package id.vortexworld.biome;
+
+import id.vortexworld.terrain.TerrainEngine;
 
 import org.bukkit.block.Biome;
 import org.bukkit.generator.BiomeProvider;
@@ -10,8 +11,18 @@ import java.util.List;
 public final class BiomeManager extends BiomeProvider {
 
     private final long seed;
+    private final TerrainEngine terrain;
+    private final int seaLevel;
 
     private static final List<Biome> BIOMES = List.of(
+            Biome.OCEAN,
+            Biome.DEEP_OCEAN,
+            Biome.COLD_OCEAN,
+            Biome.LUKEWARM_OCEAN,
+            Biome.WARM_OCEAN,
+            Biome.FROZEN_OCEAN,
+            Biome.BEACH,
+
             Biome.PLAINS,
             Biome.FOREST,
             Biome.DARK_FOREST,
@@ -35,11 +46,26 @@ public final class BiomeManager extends BiomeProvider {
     );
 
     public BiomeManager(long seed) {
+        this(seed, null, 62);
+    }
+
+    public BiomeManager(
+            long seed,
+            TerrainEngine terrain,
+            int seaLevel
+    ) {
         this.seed = seed;
+        this.terrain = terrain;
+        this.seaLevel = seaLevel;
     }
 
     @Override
-    public Biome getBiome(WorldInfo worldInfo, int x, int y, int z) {
+    public Biome getBiome(
+            WorldInfo worldInfo,
+            int x,
+            int y,
+            int z
+    ) {
         return selectBiome(x, y, z);
     }
 
@@ -95,11 +121,44 @@ public final class BiomeManager extends BiomeProvider {
                 seed + 500
         );
 
-        double elevationTemperature = temperature
-                - Math.max(0, y - 90) * 0.006;
+        int surfaceHeight = terrain == null
+                ? y
+                : terrain.getHeight(x, z);
 
-        // Pegunungan tinggi.
-        if (y >= 132) {
+        // LAUT DALAM.
+        if (surfaceHeight < seaLevel - 18) {
+            return temperature < -0.35
+                    ? Biome.FROZEN_OCEAN
+                    : Biome.DEEP_OCEAN;
+        }
+
+        // LAUT NORMAL.
+        if (surfaceHeight < seaLevel) {
+            if (temperature < -0.35) {
+                return Biome.COLD_OCEAN;
+            }
+
+            if (temperature > 0.35 && humidity < 0.0) {
+                return Biome.WARM_OCEAN;
+            }
+
+            if (temperature > 0.15) {
+                return Biome.LUKEWARM_OCEAN;
+            }
+
+            return Biome.OCEAN;
+        }
+
+        // PANTAI.
+        if (surfaceHeight <= seaLevel + 3) {
+            return Biome.BEACH;
+        }
+
+        double elevationTemperature = temperature
+                - Math.max(0, surfaceHeight - 90) * 0.006;
+
+        // PEGUNUNGAN TINGGI.
+        if (surfaceHeight >= 132) {
             if (elevationTemperature < -0.12) {
                 return Biome.FROZEN_PEAKS;
             }
@@ -107,8 +166,8 @@ public final class BiomeManager extends BiomeProvider {
             return Biome.JAGGED_PEAKS;
         }
 
-        // Lereng dan dataran tinggi.
-        if (y >= 112 && region > -0.25) {
+        // LERENG DAN DATARAN TINGGI.
+        if (surfaceHeight >= 112 && region > -0.25) {
             if (elevationTemperature < -0.18) {
                 return Biome.SNOWY_SLOPES;
             }
@@ -120,14 +179,14 @@ public final class BiomeManager extends BiomeProvider {
             return Biome.MEADOW;
         }
 
-        // Dataran tinggi berhutan.
-        if (y >= 96 && region > 0.38) {
+        // DATARAN TINGGI BERHUTAN.
+        if (surfaceHeight >= 96 && region > 0.38) {
             return elevationTemperature < -0.2
                     ? Biome.GROVE
                     : Biome.MEADOW;
         }
 
-        // Gurun dan ngarai merah.
+        // GURUN DAN BADLANDS.
         if (elevationTemperature > 0.24 && humidity < -0.2) {
             if (detail > 0.2 || region < -0.35) {
                 return Biome.ERODED_BADLANDS;
@@ -138,52 +197,50 @@ public final class BiomeManager extends BiomeProvider {
                     : Biome.DESERT;
         }
 
-        // Sabana.
+        // SABANA.
         if (elevationTemperature > 0.16 && humidity < 0.08) {
             return Biome.SAVANNA;
         }
 
-        // Hutan tropis.
+        // HUTAN TROPIS.
         if (elevationTemperature > 0.08 && humidity > 0.28) {
-            return detail > 0.48
-                    ? Biome.JUNGLE
-                    : Biome.JUNGLE;
+            return Biome.JUNGLE;
         }
 
-        // Rawa.
+        // RAWA.
         if (humidity > 0.42 && elevationTemperature > -0.08) {
             return region > 0.2
                     ? Biome.MANGROVE_SWAMP
                     : Biome.SWAMP;
         }
 
-        // Wilayah jamur langka.
+        // WILAYAH JAMUR LANGKA.
         if (region < -0.68 && humidity > -0.05) {
             return Biome.MUSHROOM_FIELDS;
         }
 
-        // Hutan sakura.
+        // HUTAN SAKURA.
         if (region > 0.48
                 && elevationTemperature > -0.12
                 && humidity > -0.1) {
             return Biome.CHERRY_GROVE;
         }
 
-        // Hutan purba.
+        // HUTAN PURBA.
         if (ancient > 0.32 && humidity > -0.05) {
             return temperature < -0.15
                     ? Biome.OLD_GROWTH_SPRUCE_TAIGA
                     : Biome.OLD_GROWTH_PINE_TAIGA;
         }
 
-        // Hutan dingin.
+        // HUTAN DINGIN.
         if (elevationTemperature < -0.32) {
             return region > 0.0
                     ? Biome.GROVE
                     : Biome.OLD_GROWTH_SPRUCE_TAIGA;
         }
 
-        // Hutan lebat dan wilayah berbukit.
+        // HUTAN LEBAT.
         if (humidity > 0.12) {
             if (region > 0.3) {
                 return Biome.WINDSWEPT_FOREST;
@@ -272,4 +329,4 @@ public final class BiomeManager extends BiomeProvider {
         int integer = (int) value;
         return value < integer ? integer - 1 : integer;
     }
-}
+    }
