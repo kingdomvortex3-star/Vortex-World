@@ -44,9 +44,7 @@ public final class DungeonGenerator {
             int maxY,
             ChunkData data
     ) {
-        if (!enabled) {
-            return;
-        }
+        if (!enabled) return;
 
         Random random = new Random(
                 seed
@@ -55,9 +53,7 @@ public final class DungeonGenerator {
                 ^ 0x6A09E667F3BCC909L
         );
 
-        if (random.nextInt(spacing) != 0) {
-            return;
-        }
+        if (random.nextInt(spacing) != 0) return;
 
         int centerX = 8;
         int centerZ = 8;
@@ -102,122 +98,20 @@ public final class DungeonGenerator {
         Material accent = theme.accent;
         Material damaged = theme.damaged;
 
-        // Central chamber
-        buildRoom(
-                data,
-                cx,
-                y,
-                cz,
-                4,
-                4,
-                6,
-                floor,
-                wall,
-                damaged
-        );
+        buildRoom(data, cx, y, cz, 4, 4, 6, floor, wall, damaged);
+        buildRoom(data, cx, y, cz - 6, 2, 2, 5, floor, wall, damaged);
+        buildRoom(data, cx, y, cz + 6, 2, 2, 5, floor, wall, damaged);
+        buildRoom(data, cx + 6, y, cz, 2, 2, 5, floor, wall, damaged);
+        buildRoom(data, cx - 6, y, cz, 2, 2, 5, floor, wall, damaged);
 
-        // North room
-        buildRoom(
-                data,
-                cx,
-                y,
-                cz - 6,
-                2,
-                2,
-                5,
-                floor,
-                wall,
-                damaged
-        );
+        buildCorridor(data, cx, y, cz - 4, cx, cz - 4);
+        buildCorridor(data, cx, y, cz + 4, cx, cz + 4);
+        buildCorridor(data, cx - 4, y, cz, cx - 4, cz);
+        buildCorridor(data, cx + 4, y, cz, cx + 4, cz);
 
-        // South room
-        buildRoom(
-                data,
-                cx,
-                y,
-                cz + 6,
-                2,
-                2,
-                5,
-                floor,
-                wall,
-                damaged
-        );
-
-        // East room
-        buildRoom(
-                data,
-                cx + 6,
-                y,
-                cz,
-                2,
-                2,
-                5,
-                floor,
-                wall,
-                damaged
-        );
-
-        // West room
-        buildRoom(
-                data,
-                cx - 6,
-                y,
-                cz,
-                2,
-                2,
-                5,
-                floor,
-                wall,
-                damaged
-        );
-
-        // Connecting corridors
-        buildCorridor(
-                data,
-                cx,
-                y,
-                cz - 4,
-                cx,
-                y,
-                cz - 4
-        );
-
-        buildCorridor(
-                data,
-                cx,
-                y,
-                cz + 4,
-                cx,
-                y,
-                cz + 4
-        );
-
-        buildCorridor(
-                data,
-                cx - 4,
-                y,
-                cz,
-                cx - 4,
-                y,
-                cz
-        );
-
-        buildCorridor(
-                data,
-                cx + 4,
-                y,
-                cz,
-                cx + 4,
-                y,
-                cz
-        );
-
-        // Main chamber decoration
         set(data, cx, y + 1, cz, accent);
         set(data, cx, y + 2, cz, Material.LANTERN);
 
-        // Four pillars
         for (int dx : new int[]{-3, 3}) {
             for (int dz : new int[]{-3, 3}) {
                 for (int dy = 1; dy <= 4; dy++) {
@@ -232,44 +126,25 @@ public final class DungeonGenerator {
             }
         }
 
-        // Guardian chamber
         set(data, cx, y + 1, cz - 6, Material.SPAWNER);
 
-        // Treasure room
         set(data, cx, y + 1, cz + 6, Material.CHEST);
         set(data, cx - 1, y + 1, cz + 6, Material.BARREL);
 
-        // Side rooms
         set(data, cx + 6, y + 1, cz, Material.CHEST);
         set(data, cx - 6, y + 1, cz, Material.BARREL);
 
-        // Boss arena marker
         set(data, cx, y + 1, cz, Material.CHISELED_STONE_BRICKS);
         set(data, cx, y + 2, cz, Material.MAGMA_BLOCK);
 
-        // Theme-specific details
-        decorateTheme(
-                data,
-                cx,
-                y,
-                cz,
-                theme,
-                random
-        );
+        decorateTheme(data, cx, y, cz, theme, random);
 
-        // Random broken floor details
         for (int i = 0; i < 10; i++) {
             int x = cx - 3 + random.nextInt(7);
             int z = cz - 3 + random.nextInt(7);
 
             if (random.nextBoolean()) {
-                set(
-                        data,
-                        x,
-                        y,
-                        z,
-                        damaged
-                );
+                set(data, x, y, z, damaged);
             }
         }
     }
@@ -288,26 +163,12 @@ public final class DungeonGenerator {
     ) {
         for (int dx = -radiusX; dx <= radiusX; dx++) {
             for (int dz = -radiusZ; dz <= radiusZ; dz++) {
-
                 boolean edgeX = Math.abs(dx) == radiusX;
                 boolean edgeZ = Math.abs(dz) == radiusZ;
                 boolean edge = edgeX || edgeZ;
 
-                set(
-                        data,
-                        cx + dx,
-                        y,
-                        cz + dz,
-                        floor
-                );
-
-                set(
-                        data,
-                        cx + dx,
-                        y + height,
-                        cz + dz,
-                        wall
-                );
+                set(data, cx + dx, y, cz + dz, floor);
+                set(data, cx + dx, y + height, cz + dz, wall);
 
                 for (int dy = 1; dy < height; dy++) {
                     if (edge) {
@@ -317,21 +178,9 @@ public final class DungeonGenerator {
                                 ? damaged
                                 : wall;
 
-                        set(
-                                data,
-                                cx + dx,
-                                y + dy,
-                                cz + dz,
-                                block
-                        );
+                        set(data, cx + dx, y + dy, cz + dz, block);
                     } else {
-                        set(
-                                data,
-                                cx + dx,
-                                y + dy,
-                                cz + dz,
-                                Material.AIR
-                        );
+                        set(data, cx + dx, y + dy, cz + dz, Material.AIR);
                     }
                 }
             }
@@ -344,7 +193,6 @@ public final class DungeonGenerator {
             int y,
             int z1,
             int x2,
-            int ignoredY,
             int z2
     ) {
         int dx = Integer.compare(x2, x1);
@@ -357,7 +205,6 @@ public final class DungeonGenerator {
 
         for (int i = 0; i <= length; i++) {
             for (int width = -1; width <= 1; width++) {
-
                 int wx = x + (dx == 0 ? width : 0);
                 int wz = z + (dz == 0 ? width : 0);
 
@@ -383,8 +230,8 @@ public final class DungeonGenerator {
     ) {
         switch (theme) {
             case ANCIENT:
-                for (int i = -2; i <= 2; i += 4) {
-                    set(data, cx + i, y + 1, cz, Material.CHAIN);
+                for (int i : new int[]{-2, 2}) {
+                    set(data, cx + i, y + 1, cz, Material.IRON_BARS);
                     set(data, cx + i, y + 2, cz, Material.SOUL_LANTERN);
                 }
                 break;
@@ -427,9 +274,7 @@ public final class DungeonGenerator {
             int z,
             Material material
     ) {
-        if (x < 0 || x >= 16 || z < 0 || z >= 16) {
-            return;
-        }
+        if (x < 0 || x >= 16 || z < 0 || z >= 16) return;
 
         if (y < data.getMinHeight() || y >= data.getMaxHeight()) {
             return;
