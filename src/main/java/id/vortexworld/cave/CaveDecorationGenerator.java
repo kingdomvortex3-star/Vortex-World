@@ -78,9 +78,7 @@ public final class CaveDecorationGenerator {
                     highestY - lowestY + 1
             );
 
-            Material current = data.getType(x, y, z);
-
-            if (current != Material.AIR) {
+            if (data.getType(x, y, z) != Material.AIR) {
                 continue;
             }
 
@@ -90,46 +88,37 @@ public final class CaveDecorationGenerator {
                     worldZ
             );
 
-            switch (biome) {
+            if (biome == Biome.LUSH_CAVES) {
 
-                case LUSH_CAVES ->
-                        generateLush(
-                                random,
-                                x, y, z,
-                                data
-                        );
+                generateLush(
+                        random, x, y, z, data
+                );
 
-                case DRIPSTONE_CAVES ->
-                        generateDripstone(
-                                random,
-                                x, y, z,
-                                data,
-                                minY,
-                                maxY
-                        );
+            } else if (biome == Biome.DRIPSTONE_CAVES) {
 
-                case DEEP_DARK ->
-                        generateDeepDark(
-                                random,
-                                x, y, z,
-                                data
-                        );
+                generateDripstone(
+                        random, x, y, z,
+                        data, minY, maxY
+                );
 
-                default ->
-                        generateGeneric(
-                                random,
-                                x, y, z,
-                                data
-                        );
+            } else if (biome == Biome.DEEP_DARK) {
+
+                generateDeepDark(
+                        random, x, y, z, data
+                );
+
+            } else {
+
+                generateGeneric(
+                        random, x, y, z, data
+                );
             }
 
             if (isDeep(worldX, y, worldZ)
                     && random.nextDouble() < 0.035) {
 
                 generateCrystal(
-                        random,
-                        x, y, z,
-                        data
+                        random, x, y, z, data
                 );
             }
 
@@ -137,17 +126,13 @@ public final class CaveDecorationGenerator {
                     && random.nextDouble() < 0.12) {
 
                 generateVolcanic(
-                        random,
-                        x, y, z,
-                        data
+                        random, x, y, z, data
                 );
             }
 
             if (random.nextDouble() < 0.08) {
                 generateMushroom(
-                        random,
-                        x, y, z,
-                        data
+                        random, x, y, z, data
                 );
             }
         }
@@ -160,9 +145,7 @@ public final class CaveDecorationGenerator {
             int z,
             ChunkData data
     ) {
-        Material floor = data.getType(x, y - 1, z);
-
-        if (!isSolid(floor)) {
+        if (!isSolid(data.getType(x, y - 1, z))) {
             return;
         }
 
@@ -171,73 +154,49 @@ public final class CaveDecorationGenerator {
                 Material.MOSS_BLOCK
         );
 
-        int decoration = random.nextInt(6);
+        switch (random.nextInt(6)) {
 
-        switch (decoration) {
+            case 0 -> setIfAir(
+                    data, x, y, z,
+                    Material.SMALL_DRIPLEAF
+            );
 
-            case 0 -> {
-                if (isAir(data, x, y, z)) {
-                    data.setBlock(
-                            x, y, z,
-                            Material.SMALL_DRIPLEAF
-                    );
-                }
-            }
+            case 1 -> setIfAir(
+                    data, x, y, z,
+                    Material.AZALEA
+            );
 
-            case 1 -> {
-                if (isAir(data, x, y, z)) {
-                    data.setBlock(
-                            x, y, z,
-                            Material.AZALEA
-                    );
-                }
-            }
+            case 2 -> setIfAir(
+                    data, x, y, z,
+                    Material.FLOWERING_AZALEA
+            );
 
-            case 2 -> {
-                if (isAir(data, x, y, z)) {
-                    data.setBlock(
-                            x, y, z,
-                            Material.FLOWERING_AZALEA
-                    );
-                }
-            }
+            case 3 -> setIfAir(
+                    data, x, y, z,
+                    Material.FERN
+            );
 
-            case 3 -> {
-                if (isAir(data, x, y, z)) {
-                    data.setBlock(
-                            x, y, z,
-                            Material.FERN
-                    );
-                }
-            }
-
-            case 4 -> {
-                if (isAir(data, x, y, z)) {
-                    data.setBlock(
-                            x, y, z,
-                            Material.GRASS
-                    );
-                }
-            }
+            case 4 -> setIfAir(
+                    data, x, y, z,
+                    Material.SHORT_GRASS
+            );
 
             case 5 -> generateGlowBerries(
-                    random,
-                    x, y, z,
-                    data
+                    x, y, z, data
             );
+
+            default -> {
+            }
         }
     }
 
     private void generateGlowBerries(
-            Random random,
             int x,
             int y,
             int z,
             ChunkData data
     ) {
-        for (int length = 1;
-             length <= 4;
-             length++) {
+        for (int length = 1; length <= 4; length++) {
 
             int targetY = y + length;
 
@@ -251,9 +210,7 @@ public final class CaveDecorationGenerator {
             }
 
             data.setBlock(
-                    x,
-                    targetY,
-                    z,
+                    x, targetY, z,
                     Material.CAVE_VINES
             );
         }
@@ -290,16 +247,11 @@ public final class CaveDecorationGenerator {
                     break;
                 }
 
-                Material dripstone =
-                        i == length - 1
-                                ? Material.POINTED_DRIPSTONE
-                                : Material.DRIPSTONE_BLOCK;
-
                 data.setBlock(
                         x,
                         targetY,
                         z,
-                        dripstone
+                        Material.POINTED_DRIPSTONE
                 );
             }
         }
@@ -318,16 +270,11 @@ public final class CaveDecorationGenerator {
                     break;
                 }
 
-                Material dripstone =
-                        i == length - 1
-                                ? Material.POINTED_DRIPSTONE
-                                : Material.DRIPSTONE_BLOCK;
-
                 data.setBlock(
                         x,
                         targetY,
                         z,
-                        dripstone
+                        Material.POINTED_DRIPSTONE
                 );
             }
         }
@@ -340,28 +287,24 @@ public final class CaveDecorationGenerator {
             int z,
             ChunkData data
     ) {
-        Material[] crystals = {
-                Material.AMETHYST_BLOCK,
-                Material.BUDDING_AMETHYST,
-                Material.AMETHYST_CLUSTER,
-                Material.LARGE_AMETHYST_BUD,
-                Material.MEDIUM_AMETHYST_BUD,
-                Material.SMALL_AMETHYST_BUD
-        };
-
-        if (isSolid(data.getType(x, y - 1, z))
-                && isAir(data, x, y, z)) {
-
-            data.setBlock(
-                    x, y - 1, z,
-                    Material.AMETHYST_BLOCK
-            );
-
-            data.setBlock(
-                    x, y, z,
-                    crystals[random.nextInt(crystals.length)]
-            );
+        if (!isSolid(data.getType(x, y - 1, z))
+                || !isAir(data, x, y, z)) {
+            return;
         }
+
+        data.setBlock(
+                x, y - 1, z,
+                Material.AMETHYST_BLOCK
+        );
+
+        Material crystal = random.nextInt(4) == 0
+                ? Material.LARGE_AMETHYST_BUD
+                : Material.AMETHYST_CLUSTER;
+
+        data.setBlock(
+                x, y, z,
+                crystal
+        );
     }
 
     private void generateDeepDark(
@@ -371,37 +314,25 @@ public final class CaveDecorationGenerator {
             int z,
             ChunkData data
     ) {
-        Material floor = data.getType(x, y - 1, z);
-
-        if (!isSolid(floor)) {
+        if (!isSolid(data.getType(x, y - 1, z))) {
             return;
         }
 
         data.setBlock(
-                x,
-                y - 1,
-                z,
+                x, y - 1, z,
                 Material.SCULK
         );
 
-        if (random.nextDouble() < 0.25
-                && isAir(data, x, y, z)) {
-
-            data.setBlock(
-                    x,
-                    y,
-                    z,
+        if (random.nextDouble() < 0.25) {
+            setIfAir(
+                    data, x, y, z,
                     Material.SCULK_VEIN
             );
         }
 
-        if (random.nextDouble() < 0.025
-                && isAir(data, x, y, z)) {
-
-            data.setBlock(
-                    x,
-                    y,
-                    z,
+        if (random.nextDouble() < 0.025) {
+            setIfAir(
+                    data, x, y, z,
                     Material.SCULK_CATALYST
             );
         }
@@ -414,39 +345,27 @@ public final class CaveDecorationGenerator {
             int z,
             ChunkData data
     ) {
-        Material floor = data.getType(x, y - 1, z);
-
-        if (!isSolid(floor)) {
+        if (!isSolid(data.getType(x, y - 1, z))) {
             return;
         }
 
         data.setBlock(
-                x,
-                y - 1,
-                z,
+                x, y - 1, z,
                 random.nextBoolean()
                         ? Material.BASALT
                         : Material.BLACKSTONE
         );
 
-        if (random.nextDouble() < 0.12
-                && isAir(data, x, y, z)) {
-
-            data.setBlock(
-                    x,
-                    y,
-                    z,
+        if (random.nextDouble() < 0.12) {
+            setIfAir(
+                    data, x, y, z,
                     Material.MAGMA_BLOCK
             );
         }
 
-        if (random.nextDouble() < 0.025
-                && isAir(data, x, y, z)) {
-
-            data.setBlock(
-                    x,
-                    y,
-                    z,
+        if (random.nextDouble() < 0.025) {
+            setIfAir(
+                    data, x, y, z,
                     Material.LAVA
             );
         }
@@ -459,20 +378,16 @@ public final class CaveDecorationGenerator {
             int z,
             ChunkData data
     ) {
-        if (!isSolid(data.getType(x, y - 1, z))
-                || !isAir(data, x, y, z)) {
+        if (!isSolid(data.getType(x, y - 1, z))) {
             return;
         }
 
-        Material mushroom = random.nextBoolean()
-                ? Material.RED_MUSHROOM
-                : Material.BROWN_MUSHROOM;
-
-        data.setBlock(
-                x,
-                y,
-                z,
-                mushroom
+        setIfAir(
+                data,
+                x, y, z,
+                random.nextBoolean()
+                        ? Material.RED_MUSHROOM
+                        : Material.BROWN_MUSHROOM
         );
     }
 
@@ -489,20 +404,14 @@ public final class CaveDecorationGenerator {
 
         if (random.nextDouble() < 0.12) {
             data.setBlock(
-                    x,
-                    y - 1,
-                    z,
+                    x, y - 1, z,
                     Material.MOSSY_COBBLESTONE
             );
         }
 
-        if (random.nextDouble() < 0.08
-                && isAir(data, x, y, z)) {
-
-            data.setBlock(
-                    x,
-                    y,
-                    z,
+        if (random.nextDouble() < 0.08) {
+            setIfAir(
+                    data, x, y, z,
                     Material.GLOW_LICHEN
             );
         }
@@ -529,6 +438,18 @@ public final class CaveDecorationGenerator {
         value ^= value >>> 27;
 
         return (value & 255L) < 22L;
+    }
+
+    private void setIfAir(
+            ChunkData data,
+            int x,
+            int y,
+            int z,
+            Material material
+    ) {
+        if (isAir(data, x, y, z)) {
+            data.setBlock(x, y, z, material);
+        }
     }
 
     private boolean isAir(
