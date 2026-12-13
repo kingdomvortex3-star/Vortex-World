@@ -28,6 +28,8 @@ rivers:
 structures:
   enabled: true
   frequency: frequent
+  spacing: 64
+  spawn-chance: 0.72
 
 dungeons:
   enabled: true
