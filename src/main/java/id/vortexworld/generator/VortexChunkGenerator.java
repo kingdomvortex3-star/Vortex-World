@@ -1,24 +1,25 @@
-
 package id.vortexworld.generator;
 
 import id.vortexworld.biome.BiomeManager;
-import id.vortexworld.cave.CaveGenerator;
 import id.vortexworld.cave.CaveDecorationGenerator;
-import id.vortexworld.cave.UndergroundStructureGenerator;
+import id.vortexworld.cave.CaveGenerator;
 import id.vortexworld.cave.DungeonGenerator;
+import id.vortexworld.cave.UndergroundStructureGenerator;
 import id.vortexworld.nature.NatureGenerator;
+import id.vortexworld.ocean.OceanFeatureGenerator;
 import id.vortexworld.river.RiverGenerator;
+import id.vortexworld.sky.SkyIslandGenerator;
 import id.vortexworld.structure.StructureGenerator;
 import id.vortexworld.structure.VillageGenerator;
 import id.vortexworld.terrain.TerrainEngine;
 
-import org.bukkit.Material;
 import org.bukkit.HeightMap;
+import org.bukkit.Material;
 import org.bukkit.block.Biome;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
-import org.bukkit.configuration.file.FileConfiguration;
 
 import java.util.Random;
 
@@ -37,6 +38,9 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final StructureGenerator structures;
     private final VillageGenerator villages;
 
+    private final SkyIslandGenerator skyIslands;
+    private final OceanFeatureGenerator oceanFeatures;
+
     private final int seaLevel;
 
     private final boolean generateBedrock;
@@ -49,8 +53,10 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final boolean structuresEnabled;
     private final boolean villagesEnabled;
 
-    public VortexChunkGenerator(long seed, FileConfiguration config) {
-
+    public VortexChunkGenerator(
+            long seed,
+            FileConfiguration config
+    ) {
         seaLevel = config.getInt("world.sea-level", 62);
 
         int riverDepth = config.getInt("rivers.depth", 4);
@@ -69,19 +75,37 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 riverDepth
         );
 
-        biomeManager = new BiomeManager(seed, terrain, seaLevel);
+        biomeManager = new BiomeManager(
+                seed,
+                terrain,
+                seaLevel
+        );
 
-        cavesEnabled = config.getBoolean("caves.enabled", true);
-        caveDecorationsEnabled = config.getBoolean("caves.decorations", true);
+        cavesEnabled = config.getBoolean(
+                "caves.enabled",
+                true
+        );
 
-        caves = new CaveGenerator(seed, terrain, config);
+        caveDecorationsEnabled = config.getBoolean(
+                "caves.decorations",
+                true
+        );
+
+        caves = new CaveGenerator(
+                seed,
+                terrain,
+                config
+        );
 
         caveDecorations = new CaveDecorationGenerator(
                 seed,
                 terrain,
                 biomeManager,
                 cavesEnabled && caveDecorationsEnabled,
-                config.getInt("caves.decoration-attempts", 100)
+                config.getInt(
+                        "caves.decoration-attempts",
+                        100
+                )
         );
 
         undergroundStructuresEnabled = config.getBoolean(
@@ -93,12 +117,30 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 seed,
                 terrain,
                 undergroundStructuresEnabled,
-                config.getBoolean("caves.underground-structures.secret-rooms", true),
-                config.getBoolean("caves.underground-structures.ancient-ruins", true),
-                config.getBoolean("caves.underground-structures.boss-chambers", true),
-                config.getInt("caves.underground-structures.spacing", 18),
-                config.getInt("caves.underground-structures.minimum-depth", 24),
-                config.getInt("caves.underground-structures.maximum-depth", 55)
+                config.getBoolean(
+                        "caves.underground-structures.secret-rooms",
+                        true
+                ),
+                config.getBoolean(
+                        "caves.underground-structures.ancient-ruins",
+                        true
+                ),
+                config.getBoolean(
+                        "caves.underground-structures.boss-chambers",
+                        true
+                ),
+                config.getInt(
+                        "caves.underground-structures.spacing",
+                        18
+                ),
+                config.getInt(
+                        "caves.underground-structures.minimum-depth",
+                        24
+                ),
+                config.getInt(
+                        "caves.underground-structures.maximum-depth",
+                        55
+                )
         );
 
         dungeonsEnabled = config.getBoolean(
@@ -111,52 +153,125 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 terrain,
                 dungeonsEnabled,
                 config.getInt("caves.dungeons.spacing", 32),
-                config.getInt("caves.dungeons.minimum-depth", 30),
-                config.getInt("caves.dungeons.maximum-depth", 65)
+                config.getInt(
+                        "caves.dungeons.minimum-depth",
+                        30
+                ),
+                config.getInt(
+                        "caves.dungeons.maximum-depth",
+                        65
+                )
         );
 
-        natureEnabled = config.getBoolean("nature.enabled", true);
+        natureEnabled = config.getBoolean(
+                "nature.enabled",
+                true
+        );
 
         nature = new NatureGenerator(
                 terrain,
                 biomeManager,
                 natureEnabled,
-                config.getInt("nature.trees-per-chunk", 12),
-                config.getBoolean("nature.vegetation", true),
+                config.getInt(
+                        "nature.trees-per-chunk",
+                        12
+                ),
+                config.getBoolean(
+                        "nature.vegetation",
+                        true
+                ),
                 seaLevel
         );
 
-        riversEnabled = config.getBoolean("rivers.enabled", true);
+        riversEnabled = config.getBoolean(
+                "rivers.enabled",
+                true
+        );
 
         river = new RiverGenerator(
                 terrain,
                 riversEnabled,
-                config.getBoolean("rivers.generate-waterfalls", true),
+                config.getBoolean(
+                        "rivers.generate-waterfalls",
+                        true
+                ),
                 riverDepth,
-                config.getInt("rivers.water-level-offset", 0),
-                config.getInt("rivers.waterfall-min-height", 4)
+                config.getInt(
+                        "rivers.water-level-offset",
+                        0
+                ),
+                config.getInt(
+                        "rivers.waterfall-min-height",
+                        4
+                )
         );
 
-        structuresEnabled = config.getBoolean("structures.enabled", true);
+        structuresEnabled = config.getBoolean(
+                "structures.enabled",
+                true
+        );
 
-        structures = new StructureGenerator(seed, terrain, config);
+        structures = new StructureGenerator(
+                seed,
+                terrain,
+                biomeManager,
+                config
+        );
 
-        villagesEnabled = config.getBoolean("villages.enabled", true);
+        villagesEnabled = config.getBoolean(
+                "villages.enabled",
+                true
+        );
 
         villages = new VillageGenerator(
                 seed,
                 terrain,
                 biomeManager,
-                config.getInt("villages.spacing", 512),
-                config.getDouble("villages.spawn-chance", 0.18),
+                config.getInt(
+                        "villages.spacing",
+                        512
+                ),
+                config.getDouble(
+                        "villages.spawn-chance",
+                        0.18
+                ),
                 seaLevel
         );
 
-        generateBedrock = config.getBoolean("generation.bedrock", true);
+        skyIslands = new SkyIslandGenerator(
+                seed,
+                config
+        );
+
+        oceanFeatures = new OceanFeatureGenerator(
+                seed,
+                terrain,
+                biomeManager,
+                seaLevel,
+                config.getBoolean(
+                        "ocean-features.enabled",
+                        true
+                ),
+                config.getInt(
+                        "ocean-features.coral-attempts",
+                        9
+                ),
+                config.getInt(
+                        "ocean-features.vegetation-attempts",
+                        14
+                )
+        );
+
+        generateBedrock = config.getBoolean(
+                "generation.bedrock",
+                true
+        );
     }
 
     @Override
-    public BiomeProvider getDefaultBiomeProvider(WorldInfo worldInfo) {
+    public BiomeProvider getDefaultBiomeProvider(
+            WorldInfo worldInfo
+    ) {
         return biomeManager;
     }
 
@@ -177,18 +292,44 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
 
-                int height = terrain.getHeight(worldX, worldZ);
-                height = Math.max(minY, Math.min(height, maxY - 1));
+                int height = terrain.getHeight(
+                        worldX,
+                        worldZ
+                );
+
+                height = Math.max(
+                        minY,
+                        Math.min(height, maxY - 1)
+                );
 
                 for (int y = minY; y <= height; y++) {
-                    data.setBlock(x, y, z, Material.STONE);
+                    data.setBlock(
+                            x,
+                            y,
+                            z,
+                            Material.STONE
+                    );
                 }
             }
         }
 
         if (cavesEnabled) {
-            caves.generate(data, chunkX, chunkZ, minY, maxY);
+            caves.generate(
+                    data,
+                    chunkX,
+                    chunkZ,
+                    minY,
+                    maxY
+            );
         }
+
+        skyIslands.generate(
+                chunkX,
+                chunkZ,
+                minY,
+                maxY,
+                data
+        );
     }
 
     @Override
@@ -202,7 +343,10 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         int minY = data.getMinHeight();
         int maxY = data.getMaxHeight();
 
-        int waterLevel = Math.max(minY, Math.min(seaLevel, maxY - 1));
+        int waterLevel = Math.max(
+                minY,
+                Math.min(seaLevel, maxY - 1)
+        );
 
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
@@ -210,8 +354,15 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
 
-                int height = terrain.getHeight(worldX, worldZ);
-                height = Math.max(minY, Math.min(height, maxY - 1));
+                int height = terrain.getHeight(
+                        worldX,
+                        worldZ
+                );
+
+                height = Math.max(
+                        minY,
+                        Math.min(height, maxY - 1)
+                );
 
                 Biome biome = biomeManager.selectBiome(
                         worldX,
@@ -219,34 +370,71 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                         worldZ
                 );
 
+                String profile = biomeManager.getProfileName(
+                        worldX,
+                        worldZ
+                );
+
+                Material surface = getSurfaceMaterial(
+                        profile,
+                        biome
+                );
+
+                Material filler = getFillerMaterial(
+                        profile,
+                        biome
+                );
+
                 data.setBlock(
                         x,
                         height,
                         z,
-                        getSurfaceMaterial(biome)
+                        surface
                 );
-
-                Material filler = getFillerMaterial(biome);
 
                 for (int depth = 1; depth <= 4; depth++) {
                     int y = height - depth;
 
                     if (y < minY) break;
 
-                    data.setBlock(x, y, z, filler);
+                    data.setBlock(
+                            x,
+                            y,
+                            z,
+                            filler
+                    );
                 }
 
                 if (height < waterLevel) {
                     for (int y = height + 1; y <= waterLevel; y++) {
-                        data.setBlock(x, y, z, Material.WATER);
+                        data.setBlock(
+                                x,
+                                y,
+                                z,
+                                Material.WATER
+                        );
                     }
                 }
             }
         }
 
         if (riversEnabled) {
-            river.generate(chunkX, chunkZ, minY, maxY, data);
+            river.generate(
+                    chunkX,
+                    chunkZ,
+                    minY,
+                    maxY,
+                    data
+            );
         }
+
+        oceanFeatures.generate(
+                chunkX,
+                chunkZ,
+                minY,
+                maxY,
+                data
+        );
 
         if (cavesEnabled && caveDecorationsEnabled) {
             caveDecorations.generate(
@@ -310,77 +498,125 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         }
     }
 
-    private Material getSurfaceMaterial(Biome biome) {
-
-        if (biome == Biome.FROZEN_PEAKS
-                || biome == Biome.SNOWY_SLOPES
-                || biome == Biome.GROVE) {
-            return Material.SNOW_BLOCK;
+    private Material getSurfaceMaterial(
+            String profile,
+            Biome biome
+    ) {
+        if (profile.contains("red_desert")
+                || profile.contains("badlands")
+                || profile.contains("eroded")) {
+            return Material.RED_SAND;
         }
 
-        if (biome == Biome.DEEP_OCEAN
-                || biome == Biome.FROZEN_OCEAN) {
-            return Material.GRAVEL;
-        }
-
-        if (biome == Biome.OCEAN
-                || biome == Biome.COLD_OCEAN
-                || biome == Biome.LUKEWARM_OCEAN
-                || biome == Biome.WARM_OCEAN
-                || biome == Biome.DESERT
-                || biome == Biome.BEACH) {
+        if (profile.contains("desert")
+                || profile.contains("beach")
+                || profile.contains("coast")
+                || profile.contains("ocean")) {
+            if (profile.contains("rocky")) {
+                return Material.STONE;
+            }
             return Material.SAND;
         }
 
-        if (biome == Biome.BADLANDS) return Material.RED_SAND;
-        if (biome == Biome.ERODED_BADLANDS) return Material.TERRACOTTA;
-
-        if (biome == Biome.SWAMP
-                || biome == Biome.MANGROVE_SWAMP) {
+        if (profile.contains("swamp")
+                || profile.contains("wetland")
+                || profile.contains("mangrove")) {
             return Material.MUD;
         }
 
-        if (biome == Biome.MUSHROOM_FIELDS) return Material.MYCELIUM;
+        if (profile.contains("mushroom")) {
+            return Material.MYCELIUM;
+        }
 
-        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
-                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
+        if (profile.contains("pine")
+                || profile.contains("taiga")
+                || profile.contains("ancient_birch")) {
             return Material.PODZOL;
+        }
+
+        if (profile.contains("snow")
+                || profile.contains("frozen")
+                || profile.contains("ice_spikes")
+                || profile.contains("alpine")) {
+            return Material.SNOW_BLOCK;
+        }
+
+        if (profile.contains("lush")) {
+            return Material.MOSS_BLOCK;
+        }
+
+        if (profile.contains("savanna")) {
+            return Material.COARSE_DIRT;
+        }
+
+        if (profile.contains("volcanic")) {
+            return Material.BLACKSTONE;
+        }
+
+        if (profile.contains("crystal")) {
+            return Material.CALCITE;
+        }
+
+        if (biome == Biome.BADLANDS) {
+            return Material.RED_SAND;
+        }
+
+        if (biome == Biome.MUSHROOM_FIELDS) {
+            return Material.MYCELIUM;
+        }
+
+        if (biome == Biome.SNOWY_PLAINS
+                || biome == Biome.FROZEN_PEAKS
+                || biome == Biome.SNOWY_SLOPES) {
+            return Material.SNOW_BLOCK;
         }
 
         return Material.GRASS_BLOCK;
     }
 
-    private Material getFillerMaterial(Biome biome) {
+    private Material getFillerMaterial(
+            String profile,
+            Biome biome
+    ) {
+        if (profile.contains("red_desert")
+                || profile.contains("badlands")
+                || profile.contains("eroded")) {
+            return Material.RED_SANDSTONE;
+        }
 
-        if (biome == Biome.OCEAN
-                || biome == Biome.COLD_OCEAN
-                || biome == Biome.LUKEWARM_OCEAN
-                || biome == Biome.WARM_OCEAN
-                || biome == Biome.DESERT
-                || biome == Biome.BEACH) {
+        if (profile.contains("desert")
+                || profile.contains("beach")
+                || profile.contains("coast")
+                || profile.contains("ocean")) {
             return Material.SANDSTONE;
         }
 
-        if (biome == Biome.DEEP_OCEAN
-                || biome == Biome.FROZEN_OCEAN) {
-            return Material.STONE;
+        if (profile.contains("swamp")
+                || profile.contains("wetland")
+                || profile.contains("mangrove")) {
+            return Material.MUD;
+        }
+
+        if (profile.contains("mushroom")) {
+            return Material.DIRT;
+        }
+
+        if (profile.contains("pine")
+                || profile.contains("taiga")) {
+            return Material.COARSE_DIRT;
+        }
+
+        if (profile.contains("volcanic")) {
+            return Material.TUFF;
+        }
+
+        if (profile.contains("crystal")) {
+            return Material.CALCITE;
         }
 
         if (biome == Biome.BADLANDS
                 || biome == Biome.ERODED_BADLANDS) {
             return Material.RED_SANDSTONE;
-        }
-
-        if (biome == Biome.SWAMP
-                || biome == Biome.MANGROVE_SWAMP) {
-            return Material.MUD;
-        }
-
-        if (biome == Biome.MUSHROOM_FIELDS) return Material.DIRT;
-
-        if (biome == Biome.OLD_GROWTH_PINE_TAIGA
-                || biome == Biome.OLD_GROWTH_SPRUCE_TAIGA) {
-            return Material.COARSE_DIRT;
         }
 
         return Material.DIRT;
@@ -402,10 +638,20 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
 
-                data.setBlock(x, minY, z, Material.BEDROCK);
+                data.setBlock(
+                        x,
+                        minY,
+                        z,
+                        Material.BEDROCK
+                );
 
                 if (minY + 1 < maxY) {
-                    data.setBlock(x, minY + 1, z, Material.BEDROCK);
+                    data.setBlock(
+                            x,
+                            minY + 1,
+                            z,
+                            Material.BEDROCK
+                    );
                 }
             }
         }
@@ -431,4 +677,4 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     public boolean shouldGenerateStructures() {
         return false;
     }
-}
+                    }
