@@ -3,6 +3,7 @@ package id.vortexworld.generator;
 
 import id.vortexworld.biome.BiomeManager;
 import id.vortexworld.cave.CaveGenerator;
+import id.vortexworld.cave.CaveDecorationGenerator;
 import id.vortexworld.nature.NatureGenerator;
 import id.vortexworld.river.RiverGenerator;
 import id.vortexworld.structure.StructureGenerator;
@@ -24,6 +25,7 @@ public final class VortexChunkGenerator extends ChunkGenerator {
     private final BiomeManager biomeManager;
 
     private final CaveGenerator caves;
+    private final CaveDecorationGenerator caveDecorations;
     private final NatureGenerator nature;
     private final RiverGenerator river;
     private final StructureGenerator structures;
@@ -56,42 +58,15 @@ public final class VortexChunkGenerator extends ChunkGenerator {
 
         terrain = new TerrainEngine(
                 seed,
-                config.getDouble(
-                        "terrain.continental-scale",
-                        0.004
-                ),
-                config.getDouble(
-                        "terrain.detail-scale",
-                        0.025
-                ),
-                config.getDouble(
-                        "terrain.mountain-scale",
-                        0.009
-                ),
-                config.getDouble(
-                        "terrain.mountain-strength",
-                        28.0
-                ),
-                config.getDouble(
-                        "terrain.detail-strength",
-                        7.0
-                ),
-                config.getDouble(
-                        "world.base-height",
-                        76
-                ),
-                config.getDouble(
-                        "world.min-terrain-height",
-                        48
-                ),
-                config.getDouble(
-                        "world.max-terrain-height",
-                        145
-                ),
-                config.getInt(
-                        "rivers.width",
-                        5
-                ),
+                config.getDouble("terrain.continental-scale", 0.004),
+                config.getDouble("terrain.detail-scale", 0.025),
+                config.getDouble("terrain.mountain-scale", 0.009),
+                config.getDouble("terrain.mountain-strength", 28.0),
+                config.getDouble("terrain.detail-strength", 7.0),
+                config.getDouble("world.base-height", 76),
+                config.getDouble("world.min-terrain-height", 48),
+                config.getDouble("world.max-terrain-height", 145),
+                config.getInt("rivers.width", 5),
                 riverDepth
         );
 
@@ -113,6 +88,24 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                 seed,
                 terrain,
                 config
+        );
+
+        /*
+         * CAVE DECORATION SYSTEM
+         */
+
+        caveDecorations = new CaveDecorationGenerator(
+                seed,
+                terrain,
+                biomeManager,
+                config.getBoolean(
+                        "caves.decorations",
+                        true
+                ),
+                config.getInt(
+                        "caves.decoration-attempts",
+                        100
+                )
         );
 
         /*
@@ -218,10 +211,6 @@ public final class VortexChunkGenerator extends ChunkGenerator {
         int minY = data.getMinHeight();
         int maxY = data.getMaxHeight();
 
-        /*
-         * CREATE CUSTOM TERRAIN
-         */
-
         for (int x = 0; x < 16; x++) {
 
             for (int z = 0; z < 16; z++) {
@@ -312,10 +301,6 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                         minY
                 );
 
-                /*
-                 * SELECT SURFACE BIOME
-                 */
-
                 Biome biome = biomeManager.selectBiome(
                         worldX,
                         height,
@@ -400,6 +385,18 @@ public final class VortexChunkGenerator extends ChunkGenerator {
                     data
             );
         }
+
+        /*
+         * CAVE DECORATIONS
+         */
+
+        caveDecorations.generate(
+                chunkX,
+                chunkZ,
+                minY,
+                maxY,
+                data
+        );
 
         /*
          * NATURE GENERATION
