@@ -15,12 +15,18 @@ public final class CaveGenerator {
     private final boolean enabled;
     private final int seaLevel;
     private final int surfaceBuffer;
-    private final int minimumCaveY;
+    private final int minimumY;
 
-    private final double caveScale;
-    private final double caveThreshold;
+    private final double scale;
+    private final double threshold;
     private final double tunnelThreshold;
     private final double cavernThreshold;
+
+    private final double chamberScale;
+    private final double crystalScale;
+    private final double volcanicScale;
+    private final double frozenScale;
+    private final double waterScale;
 
     public CaveGenerator(
             long seed,
@@ -30,42 +36,49 @@ public final class CaveGenerator {
         this.seed = seed;
         this.terrain = terrain;
 
-        this.enabled = config.getBoolean("caves.enabled", true);
-        this.seaLevel = config.getInt("world.sea-level", 62);
-
-        this.surfaceBuffer = Math.max(
-                5,
+        enabled = config.getBoolean("caves.enabled", true);
+        seaLevel = config.getInt("world.sea-level", 62);
+        surfaceBuffer = Math.max(
+                4,
                 config.getInt("caves.surface-buffer", 8)
         );
+        minimumY = config.getInt("caves.minimum-y", -48);
 
-        this.minimumCaveY = config.getInt(
-                "caves.minimum-y",
-                -48
-        );
-
-        this.caveScale = config.getDouble(
-                "caves.scale",
-                0.035
-        );
-
-        this.caveThreshold = config.getDouble(
-                "caves.threshold",
-                0.43
-        );
-
-        this.tunnelThreshold = config.getDouble(
+        scale = config.getDouble("caves.scale", 0.035);
+        threshold = config.getDouble("caves.threshold", 0.43);
+        tunnelThreshold = config.getDouble(
                 "caves.tunnel-threshold",
                 0.94
         );
-
-        this.cavernThreshold = config.getDouble(
+        cavernThreshold = config.getDouble(
                 "caves.cavern-threshold",
                 0.68
+        );
+
+        chamberScale = config.getDouble(
+                "caves.chamber-scale",
+                0.009
+        );
+        crystalScale = config.getDouble(
+                "caves.crystal-scale",
+                0.018
+        );
+        volcanicScale = config.getDouble(
+                "caves.volcanic-scale",
+                0.012
+        );
+        frozenScale = config.getDouble(
+                "caves.frozen-scale",
+                0.015
+        );
+        waterScale = config.getDouble(
+                "caves.water-scale",
+                0.010
         );
     }
 
     public void generate(
-            ChunkData chunkData,
+            ChunkData data,
             int chunkX,
             int chunkZ,
             int minY,
@@ -75,527 +88,383 @@ public final class CaveGenerator {
             return;
         }
 
-        int startX = chunkX << 4;
-        int startZ = chunkZ << 4;
-
-        int bottomY = Math.max(
-                minY + 5,
-                minimumCaveY
-        );
+        int startX = chunkX * 16;
+        int startZ = chunkZ * 16;
 
         for (int x = 0; x < 16; x++) {
-            int worldX = startX + x;
-
             for (int z = 0; z < 16; z++) {
+
+                int worldX = startX + x;
                 int worldZ = startZ + z;
 
-                int surfaceY = terrain.getHeight(
-                        worldX,
-                        worldZ
-                );
+                int surface = terrain.getHeight(worldX, worldZ)
+                        - surfaceBuffer;
 
-                int topY = Math.min(
-                        maxY - 2,
-                        surfaceY - surfaceBuffer
-                );
+                int top = Math.min(maxY - 1, surface);
 
-                if (topY <= bottomY) {
+                if (top <= minY) {
                     continue;
                 }
 
-                /*
-                 * Massive cavern region.
-                 */
-                double cavernRegion = noise2D(
-                        worldX * 0.0065,
-                        worldZ * 0.0065,
-                        74021L
-                );
+                for (int y = Math.max(minY, minimumY);
+                     y <= top;
+                     y++) {
 
-                double chamberCenterNoise = noise2D(
-                        worldX * 0.011,
-                        worldZ * 0.011,
-                        74023L
-                );
-
-                double chamberCenterY = minimumCaveY
-                        + 48.0
-                        + (chamberCenterNoise + 1.0) * 25.0;
-
-                double chamberRadiusNoise = noise2D(
-                        worldX * 0.009,
-                        worldZ * 0.009,
-                        74029L
-                );
-
-                double chamberHeight = 19.0
-                        + (chamberRadiusNoise + 1.0) * 10.0;
-
-                double chamberShape = noise2D(
-                        worldX * 0.014,
-                        worldZ * 0.014,
-                        74031L
-                );
-
-                double pillarNoise = noise2D(
-                        worldX * 0.038,
-                        worldZ * 0.038,
-                        74033L
-                );
-
-                boolean massiveRegion = cavernRegion > 0.27;
-
-                /*
-                 * Underground river network.
-                 *
-                 * The same world-coordinate noise is used
-                 * in every chunk to keep the river continuous.
-                 */
-                double riverShape = Math.abs(
-                        noise2D(
-                                worldX * 0.009,
-                                worldZ * 0.009,
-                                85101L
-                        )
-                );
-
-                double riverWidthNoise = noise2D(
-                        worldX * 0.025,
-                        worldZ * 0.025,
-                        85103L
-                );
-
-                double riverWidth = 0.065
-                        + (riverWidthNoise + 1.0) * 0.018;
-
-                boolean undergroundRiver =
-                        riverShape < riverWidth;
-
-                double riverHeightNoise = noise2D(
-                        worldX * 0.008,
-                        worldZ * 0.008,
-                        85107L
-                );
-
-                int riverSurface = minimumCaveY
-                        + 55
-                        + (int) ((riverHeightNoise + 1.0) * 6.0);
-
-                riverSurface = Math.min(
-                        riverSurface,
-                        surfaceY - surfaceBuffer - 5
-                );
-
-                /*
-                 * Underground lake basins.
-                 */
-                double lakeShape = fbm2D(
-                        worldX * 0.012,
-                        worldZ * 0.012,
-                        3,
-                        2.0,
-                        0.5,
-                        85201L
-                );
-
-                double lakeHeightNoise = noise2D(
-                        worldX * 0.007,
-                        worldZ * 0.007,
-                        85207L
-                );
-
-                int lakeSurface = minimumCaveY
-                        + 48
-                        + (int) ((lakeHeightNoise + 1.0) * 8.0);
-
-                lakeSurface = Math.min(
-                        lakeSurface,
-                        surfaceY - surfaceBuffer - 5
-                );
-
-                boolean undergroundLakeRegion =
-                        lakeShape > 0.48;
-
-                /*
-                 * Natural underground water pockets.
-                 */
-                double waterPocket = noise2D(
-                        worldX * 0.018,
-                        worldZ * 0.018,
-                        9173L
-                );
-
-                double pocketSurface = seaLevel - 22
-                        + waterPocket * 5.0;
-
-                pocketSurface = Math.min(
-                        pocketSurface,
-                        surfaceY - surfaceBuffer - 5
-                );
-
-                for (int y = bottomY; y <= topY; y++) {
-
-                    Material current = chunkData.getType(
-                            x,
-                            y,
-                            z
-                    );
+                    Material current = data.getType(x, y, z);
 
                     if (!isCarvable(current)) {
                         continue;
                     }
 
-                    double caveNoise = fbm3D(
-                            worldX * caveScale,
-                            y * caveScale,
-                            worldZ * caveScale,
+                    double depth = top - y;
+
+                    double cave = fbm3(
+                            worldX * scale,
+                            y * scale,
+                            worldZ * scale,
                             3,
-                            2.0,
-                            0.5,
-                            1103L
+                            1
                     );
 
-                    double tunnelNoise = Math.abs(
-                            noise3D(
-                                    worldX * 0.055,
-                                    y * 0.055,
-                                    worldZ * 0.055,
-                                    2207L
-                            )
+                    double tunnel = tunnelNoise(
+                            worldX,
+                            y,
+                            worldZ
                     );
 
-                    double cavernNoise = fbm3D(
-                            worldX * 0.018,
-                            y * 0.018,
-                            worldZ * 0.018,
+                    double chamber = fbm3(
+                            worldX * chamberScale,
+                            y * chamberScale * 0.72,
+                            worldZ * chamberScale,
+                            3,
+                            2
+                    );
+
+                    double largeChamber = fbm3(
+                            worldX * 0.006,
+                            y * 0.006,
+                            worldZ * 0.006,
                             2,
-                            2.0,
-                            0.5,
-                            3301L
+                            3
                     );
 
-                    boolean normalCave =
-                            caveNoise > caveThreshold;
-
-                    boolean windingTunnel =
-                            tunnelNoise > tunnelThreshold;
-
-                    boolean largeCavern =
-                            cavernNoise > cavernThreshold
-                            && y < seaLevel + 15;
-
-                    /*
-                     * Massive cavern vertical shape.
-                     */
-                    double verticalDistance = Math.abs(
-                            y - chamberCenterY
-                    );
-
-                    double irregularRadius = chamberHeight
-                            + chamberShape * 9.0;
-
-                    boolean insideMassiveCavern =
-                            massiveRegion
-                            && verticalDistance < irregularRadius
-                            && chamberShape > -0.30;
-
-                    /*
-                     * Leave natural stone pillars.
-                     */
-                    boolean naturalPillar =
-                            insideMassiveCavern
-                            && pillarNoise > 0.67
-                            && verticalDistance < chamberHeight * 0.80;
-
+                    boolean normalCave = cave > threshold;
+                    boolean tunnelCave = tunnel > tunnelThreshold;
                     boolean giantCavern =
-                            insideMassiveCavern
-                            && !naturalPillar;
+                            chamber > cavernThreshold
+                            && largeChamber > 0.48;
 
-                    /*
-                     * Underground river corridor.
-                     * Its shape is slightly wider near the water.
-                     */
-                    boolean riverCorridor =
-                            undergroundRiver
-                            && y >= riverSurface - 7
-                            && y <= riverSurface + 3;
-
-                    /*
-                     * Underground lake chamber.
-                     */
-                    boolean lakeChamber =
-                            undergroundLakeRegion
-                            && y >= lakeSurface - 12
-                            && y <= lakeSurface + 4;
-
-                    boolean lakeCave =
-                            lakeChamber
-                            && (largeCavern || giantCavern
-                            || normalCave);
-
-                    boolean carve =
-                            normalCave
-                            || windingTunnel
-                            || largeCavern
-                            || giantCavern
-                            || riverCorridor
-                            || lakeCave;
-
-                    if (!carve) {
+                    if (!normalCave && !tunnelCave && !giantCavern) {
                         continue;
                     }
 
-                    /*
-                     * Natural pillars must remain intact
-                     * unless the river or lake passes through.
-                     */
-                    if (naturalPillar
-                            && !riverCorridor
-                            && !lakeCave
-                            && !normalCave
-                            && !windingTunnel) {
+                    double chamberShape = fbm2(
+                            worldX * 0.014,
+                            worldZ * 0.014,
+                            4,
+                            4
+                    );
+
+                    boolean hugeRoom =
+                            giantCavern
+                            && chamberShape > 0.34
+                            && depth > 12;
+
+                    if (hugeRoom && isPillarPosition(
+                            worldX,
+                            y,
+                            worldZ
+                    )) {
                         continue;
                     }
 
-                    /*
-                     * Underground river water.
-                     */
-                    boolean riverWater =
-                            riverCorridor
-                            && y <= riverSurface;
-
-                    /*
-                     * Underground lake water.
-                     */
-                    boolean lakeWater =
-                            lakeCave
-                            && y <= lakeSurface;
-
-                    /*
-                     * Small isolated underground pools.
-                     */
-                    boolean pocketWater =
-                            waterPocket > 0.68
-                            && y <= pocketSurface
-                            && y > minimumCaveY + 4
-                            && (largeCavern || giantCavern);
-
-                    if (riverWater || lakeWater || pocketWater) {
-                        chunkData.setBlock(
-                                x,
-                                y,
-                                z,
-                                Material.WATER
-                        );
-                    } else {
-                        chunkData.setBlock(
-                                x,
-                                y,
-                                z,
-                                Material.AIR
-                        );
+                    if (depth < 5 && !hugeRoom) {
+                        continue;
                     }
+
+                    Material replacement = getCaveMaterial(
+                            worldX,
+                            y,
+                            worldZ,
+                            minY,
+                            hugeRoom
+                    );
+
+                    data.setBlock(x, y, z, replacement);
                 }
             }
         }
+    }
+
+    private Material getCaveMaterial(
+            int x,
+            int y,
+            int z,
+            int minY,
+            boolean hugeRoom
+    ) {
+        double volcanic = fbm3(
+                x * volcanicScale,
+                y * volcanicScale,
+                z * volcanicScale,
+                3,
+                5
+        );
+
+        double crystal = fbm3(
+                x * crystalScale,
+                y * crystalScale,
+                z * crystalScale,
+                3,
+                6
+        );
+
+        double frozen = fbm3(
+                x * frozenScale,
+                y * frozenScale,
+                z * frozenScale,
+                3,
+                7
+        );
+
+        double water = fbm2(
+                x * waterScale,
+                z * waterScale,
+                3,
+                8
+        );
+
+        if (volcanic > 0.69 && y < seaLevel + 12) {
+            if (volcanic > 0.79 && hash(x, y, z, 91) > 0.55) {
+                return Material.LAVA;
+            }
+
+            if (hash(x, y, z, 92) > 0.55) {
+                return Material.MAGMA_BLOCK;
+            }
+
+            return Material.AIR;
+        }
+
+        if (frozen > 0.70 && y < seaLevel - 5) {
+            if (hash(x, y, z, 93) > 0.82) {
+                return Material.PACKED_ICE;
+            }
+
+            return Material.AIR;
+        }
+
+        if (crystal > 0.73 && y < seaLevel - 10) {
+            return Material.AIR;
+        }
+
+        if (hugeRoom && y < seaLevel - 12 && water > 0.58) {
+            return Material.WATER;
+        }
+
+        if (water > 0.79 && y < seaLevel - 8) {
+            return Material.WATER;
+        }
+
+        return Material.AIR;
+    }
+
+    private boolean isPillarPosition(int x, int y, int z) {
+        double pillar = fbm2(
+                x * 0.12,
+                z * 0.12,
+                2,
+                17
+        );
+
+        return pillar > 0.72
+                && Math.abs(y % 9) < 3;
     }
 
     private boolean isCarvable(Material material) {
         return material == Material.STONE
                 || material == Material.DEEPSLATE
                 || material == Material.TUFF
-                || material == Material.ANDESITE
-                || material == Material.DIORITE
                 || material == Material.GRANITE
+                || material == Material.DIORITE
+                || material == Material.ANDESITE
                 || material == Material.CALCITE
                 || material == Material.DRIPSTONE_BLOCK;
     }
 
-    private double fbm2D(
-            double x,
-            double z,
-            int octaves,
-            double lacunarity,
-            double persistence,
-            long salt
-    ) {
-        double value = 0.0;
-        double amplitude = 1.0;
-        double frequency = 1.0;
-        double totalAmplitude = 0.0;
+    private double tunnelNoise(int x, int y, int z) {
+        double a = Math.abs(fbm3(
+                x * 0.021,
+                y * 0.035,
+                z * 0.021,
+                3,
+                11
+        ));
 
-        for (int i = 0; i < octaves; i++) {
-            value += noise2D(
-                    x * frequency,
-                    z * frequency,
-                    salt + i * 7919L
-            ) * amplitude;
+        double b = Math.abs(fbm3(
+                x * 0.021 + 83,
+                y * 0.035 + 19,
+                z * 0.021 - 47,
+                3,
+                12
+        ));
 
-            totalAmplitude += amplitude;
-            amplitude *= persistence;
-            frequency *= lacunarity;
-        }
-
-        return totalAmplitude == 0.0
-                ? 0.0
-                : value / totalAmplitude;
+        return 1.0 - (a + b) * 0.5;
     }
 
-    private double fbm3D(
+    private double fbm3(
             double x,
             double y,
             double z,
             int octaves,
-            double lacunarity,
-            double persistence,
-            long salt
+            int salt
     ) {
-        double value = 0.0;
-        double amplitude = 1.0;
-        double frequency = 1.0;
-        double totalAmplitude = 0.0;
+        double total = 0;
+        double amplitude = 1;
+        double frequency = 1;
+        double weight = 0;
 
         for (int i = 0; i < octaves; i++) {
-            value += noise3D(
+            total += valueNoise3(
                     x * frequency,
                     y * frequency,
                     z * frequency,
-                    salt + i * 7919L
+                    salt + i * 101
             ) * amplitude;
 
-            totalAmplitude += amplitude;
-            amplitude *= persistence;
-            frequency *= lacunarity;
+            weight += amplitude;
+            amplitude *= 0.5;
+            frequency *= 2.0;
         }
 
-        return totalAmplitude == 0.0
-                ? 0.0
-                : value / totalAmplitude;
+        return total / weight;
     }
 
-    private double noise3D(
+    private double fbm2(
+            double x,
+            double z,
+            int octaves,
+            int salt
+    ) {
+        double total = 0;
+        double amplitude = 1;
+        double frequency = 1;
+        double weight = 0;
+
+        for (int i = 0; i < octaves; i++) {
+            total += valueNoise2(
+                    x * frequency,
+                    z * frequency,
+                    salt + i * 73
+            ) * amplitude;
+
+            weight += amplitude;
+            amplitude *= 0.5;
+            frequency *= 2.0;
+        }
+
+        return total / weight;
+    }
+
+    private double valueNoise3(
             double x,
             double y,
             double z,
-            long salt
+            int salt
     ) {
-        int x0 = fastFloor(x);
-        int y0 = fastFloor(y);
-        int z0 = fastFloor(z);
+        int ix = floor(x);
+        int iy = floor(y);
+        int iz = floor(z);
 
-        int x1 = x0 + 1;
-        int y1 = y0 + 1;
-        int z1 = z0 + 1;
+        double fx = smooth(x - ix);
+        double fy = smooth(y - iy);
+        double fz = smooth(z - iz);
 
-        double fx = smooth(x - x0);
-        double fy = smooth(y - y0);
-        double fz = smooth(z - z0);
+        double a = lerp(
+                random(ix, iy, iz, salt),
+                random(ix + 1, iy, iz, salt),
+                fx
+        );
 
-        double c000 = hash3D(x0, y0, z0, salt);
-        double c100 = hash3D(x1, y0, z0, salt);
-        double c010 = hash3D(x0, y1, z0, salt);
-        double c110 = hash3D(x1, y1, z0, salt);
+        double b = lerp(
+                random(ix, iy + 1, iz, salt),
+                random(ix + 1, iy + 1, iz, salt),
+                fx
+        );
 
-        double c001 = hash3D(x0, y0, z1, salt);
-        double c101 = hash3D(x1, y0, z1, salt);
-        double c011 = hash3D(x0, y1, z1, salt);
-        double c111 = hash3D(x1, y1, z1, salt);
+        double c = lerp(
+                random(ix, iy, iz + 1, salt),
+                random(ix + 1, iy, iz + 1, salt),
+                fx
+        );
 
-        double x00 = lerp(c000, c100, fx);
-        double x10 = lerp(c010, c110, fx);
-
-        double x01 = lerp(c001, c101, fx);
-        double x11 = lerp(c011, c111, fx);
-
-        double y0Value = lerp(x00, x10, fy);
-        double y1Value = lerp(x01, x11, fy);
-
-        return lerp(y0Value, y1Value, fz);
-    }
-
-    private double noise2D(
-            double x,
-            double z,
-            long salt
-    ) {
-        int x0 = fastFloor(x);
-        int z0 = fastFloor(z);
-
-        int x1 = x0 + 1;
-        int z1 = z0 + 1;
-
-        double fx = smooth(x - x0);
-        double fz = smooth(z - z0);
-
-        double a = hash2D(x0, z0, salt);
-        double b = hash2D(x1, z0, salt);
-        double c = hash2D(x0, z1, salt);
-        double d = hash2D(x1, z1, salt);
+        double d = lerp(
+                random(ix, iy + 1, iz + 1, salt),
+                random(ix + 1, iy + 1, iz + 1, salt),
+                fx
+        );
 
         return lerp(
-                lerp(a, b, fx),
-                lerp(c, d, fx),
+                lerp(a, b, fy),
+                lerp(c, d, fy),
                 fz
         );
     }
 
-    private double hash3D(
-            int x,
-            int y,
-            int z,
-            long salt
+    private double valueNoise2(
+            double x,
+            double z,
+            int salt
     ) {
-        long value = seed ^ salt;
+        int ix = floor(x);
+        int iz = floor(z);
 
-        value ^= (long) x * 341873128712L;
-        value ^= (long) y * 132897987541L;
-        value ^= (long) z * 42317861L;
+        double fx = smooth(x - ix);
+        double fz = smooth(z - iz);
 
-        return hashValue(value);
+        double a = lerp(
+                random(ix, 0, iz, salt),
+                random(ix + 1, 0, iz, salt),
+                fx
+        );
+
+        double b = lerp(
+                random(ix, 0, iz + 1, salt),
+                random(ix + 1, 0, iz + 1, salt),
+                fx
+        );
+
+        return lerp(a, b, fz);
     }
 
-    private double hash2D(
-            int x,
-            int z,
-            long salt
-    ) {
-        long value = seed ^ salt;
+    private double random(int x, int y, int z, int salt) {
+        long n = seed
+                ^ ((long) x * 341873128712L)
+                ^ ((long) y * 132897987541L)
+                ^ ((long) z * 42317861L)
+                ^ ((long) salt * 374761393L);
 
-        value ^= (long) x * 341873128712L;
-        value ^= (long) z * 42317861L;
+        n = (n ^ (n >>> 30)) * 0xbf58476d1ce4e5b9L;
+        n = (n ^ (n >>> 27)) * 0x94d049bb133111ebL;
+        n ^= n >>> 31;
 
-        return hashValue(value);
+        return ((n & 0xFFFFFFL) / 8388607.5) - 1.0;
     }
 
-    private double hashValue(long value) {
-        value ^= value >>> 30;
-        value *= 0xbf58476d1ce4e5b9L;
-
-        value ^= value >>> 27;
-        value *= 0x94d049bb133111ebL;
-
-        value ^= value >>> 31;
-
-        return ((value & 0xFFFFFFFFL) / 2147483647.5) - 1.0;
+    private double hash(int x, int y, int z, int salt) {
+        return (random(x, y, z, salt) + 1.0) * 0.5;
     }
 
-    private int fastFloor(double value) {
-        int integer = (int) value;
-
-        return value < integer
-                ? integer - 1
-                : integer;
+    private int floor(double value) {
+        int i = (int) value;
+        return value < i ? i - 1 : i;
     }
 
-    private double smooth(double value) {
-        return value * value * (3.0 - 2.0 * value);
+    private double smooth(double t) {
+        return t * t * (3.0 - 2.0 * t);
     }
 
-    private double lerp(
-            double a,
-            double b,
-            double t
-    ) {
+    private double lerp(double a, double b, double t) {
         return a + (b - a) * t;
     }
 }
