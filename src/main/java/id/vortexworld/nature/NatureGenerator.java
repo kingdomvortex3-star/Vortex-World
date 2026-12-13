@@ -1,4 +1,3 @@
-
 package id.vortexworld.nature;
 
 import id.vortexworld.biome.BiomeManager;
@@ -18,12 +17,13 @@ public final class NatureGenerator {
     private final boolean enabled;
     private final boolean vegetationEnabled;
     private final int treesPerChunk;
+    private final int seaLevel;
 
     public NatureGenerator(
             TerrainEngine terrain,
             BiomeManager biomes
     ) {
-        this(terrain, biomes, true, 12, true);
+        this(terrain, biomes, true, 12, true, 62);
     }
 
     public NatureGenerator(
@@ -33,11 +33,30 @@ public final class NatureGenerator {
             int treesPerChunk,
             boolean vegetationEnabled
     ) {
+        this(
+                terrain,
+                biomes,
+                enabled,
+                treesPerChunk,
+                vegetationEnabled,
+                62
+        );
+    }
+
+    public NatureGenerator(
+            TerrainEngine terrain,
+            BiomeManager biomes,
+            boolean enabled,
+            int treesPerChunk,
+            boolean vegetationEnabled,
+            int seaLevel
+    ) {
         this.terrain = terrain;
         this.biomes = biomes;
         this.enabled = enabled;
         this.treesPerChunk = Math.max(0, Math.min(64, treesPerChunk));
         this.vegetationEnabled = vegetationEnabled;
+        this.seaLevel = seaLevel;
     }
 
     public void generate(
@@ -77,17 +96,32 @@ public final class NatureGenerator {
                 continue;
             }
 
+            // Jangan menanam di bawah permukaan laut.
+            if (y < seaLevel) {
+                continue;
+            }
+
+            if (y + 1 >= maxY) {
+                continue;
+            }
+
+            Material ground = data.getType(x, y, z);
+            Material above = data.getType(x, y + 1, z);
+
+            if (!canGrowOn(ground)) {
+                continue;
+            }
+
+            // Posisi tumbuh harus benar-benar kosong.
+            if (above != Material.AIR) {
+                continue;
+            }
+
             Biome biome = biomes.selectBiome(
                     worldX,
                     y,
                     worldZ
             );
-
-            Material ground = data.getType(x, y, z);
-
-            if (!canGrowOn(ground)) {
-                continue;
-            }
 
             if (attempt < treesPerChunk) {
                 double treeChance = getTreeChance(biome);
@@ -380,7 +414,8 @@ public final class NatureGenerator {
             };
         }
 
-        if (y >= data.getMinHeight()
+        if (y >= seaLevel
+                && y >= data.getMinHeight()
                 && y < data.getMaxHeight()
                 && data.getType(x, y, z) == Material.AIR) {
             data.setBlock(x, y, z, plant);
@@ -422,4 +457,4 @@ public final class NatureGenerator {
             data.setBlock(x, y, z, leaves);
         }
     }
-}
+                }
